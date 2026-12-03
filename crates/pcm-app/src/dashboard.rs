@@ -1074,6 +1074,10 @@ pub fn run(tab: usize, offscreen: bool, screenshot: Option<String>, scroll: Opti
             if let Ok(q) = std::env::var("PCM_SETTINGS_SEARCH") {
                 d.settings.search_for(q);
             }
+            // and the FPS panel card on one game (PCM_FPS_FOR=program name)
+            if let Ok(g) = std::env::var("PCM_FPS_FOR") {
+                d.settings.fps_for(g);
+            }
             d.quit_on_close = !offscreen && screenshot.is_none();
             d.shot = screenshot.map(|p| (p, None));
             Ok(Box::new(d))

@@ -39,6 +39,25 @@ pub const FPS_ROWS: &[(&str, &str)] = &[
 ];
 /// The FPS panel's background can't go fainter than this.
 pub const FPS_BG_MIN: f32 = 0.2;
+/// At most this many games keep an FPS panel of their own.
+pub const FPS_GAMES_MAX: usize = 100;
+
+/// How the FPS panel looks: all games' (the fps_* settings) or one game's own.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FpsLook {
+    pub corner: String,
+    pub size: u32,
+    pub style: String,
+    pub rows: Vec<String>,
+    pub bg: f32,
+}
+
+impl Default for FpsLook {
+    fn default() -> Self {
+        Config::default().fps_look_all()
+    }
+}
 /// The interface language: "auto" = the Windows one.
 pub const LANGS: &[&str] = &["auto", "ru", "en", "uk", "de"];
 /// "work" and "game": each remembers how the widget looks.
@@ -192,7 +211,10 @@ pub struct Config {
     /// Home page blocks in the user's order (HOME_ROWS keys; the rest after,
     /// as they come).
     pub home_order: Vec<String>,
-    /// The saved look of each profile (last: TOML puts tables after values).
+    /// Games with an FPS panel of their own, by program name ("stalzonew");
+    /// the others get the fps_* look. (Tables last: TOML puts them after values.)
+    pub fps_games: BTreeMap<String, FpsLook>,
+    /// The saved look of each profile.
     pub profiles: BTreeMap<String, ProfileView>,
 }
 
@@ -247,6 +269,7 @@ impl Default for Config {
             weekly_last: 0,
             home_hidden: Vec::new(),
             home_order: Vec::new(),
+            fps_games: BTreeMap::new(),
             profiles: BTreeMap::new(),
         }
     }
@@ -375,6 +398,74 @@ impl Config {
                 c.sanitize();
                 self.profiles.insert(name, c.view());
             }
+        }
+        // and each game's own FPS panel
+        let games = std::mem::take(&mut self.fps_games);
+        for (name, look) in games {
+            let name = name.trim().to_lowercase();
+            if name.is_empty() || name.len() > 64 || self.fps_games.len() >= FPS_GAMES_MAX {
+                continue;
+            }
+            let mut c = Config::default();
+            c.apply_fps_look(&look);
+            c.sanitize();
+            self.fps_games.insert(name, c.fps_look_all());
+        }
+    }
+
+    /// The FPS panel's look for all games (the fps_* settings).
+    pub fn fps_look_all(&self) -> FpsLook {
+        FpsLook {
+            corner: self.fps_corner.clone(),
+            size: self.fps_size,
+            style: self.fps_style.clone(),
+            rows: self.fps_rows.clone(),
+            bg: self.fps_bg,
+        }
+    }
+
+    fn apply_fps_look(&mut self, l: &FpsLook) {
+        self.fps_corner = l.corner.clone();
+        self.fps_size = l.size;
+        self.fps_style = l.style.clone();
+        self.fps_rows = l.rows.clone();
+        self.fps_bg = l.bg;
+    }
+
+    /// Does `game` (a program name) have an FPS panel of its own?
+    pub fn fps_own(&self, game: &str) -> bool {
+        self.fps_games.contains_key(&game.to_lowercase())
+    }
+
+    /// The FPS panel over `game`: its own look, else all games'.
+    pub fn fps_look(&self, game: Option<&str>) -> FpsLook {
+        game.and_then(|g| self.fps_games.get(&g.to_lowercase()))
+            .cloned()
+            .unwrap_or_else(|| self.fps_look_all())
+    }
+
+    /// Change the look `fps_look(game)` gives: the game's own when it has
+    /// one, else all games'.
+    pub fn set_fps_look(&mut self, game: Option<&str>, look: FpsLook) {
+        match game.map(str::to_lowercase) {
+            Some(g) if self.fps_games.contains_key(&g) => {
+                self.fps_games.insert(g, look);
+            }
+            _ => self.apply_fps_look(&look),
+        }
+    }
+
+    /// Give `game` an FPS panel of its own (starting as all games' look) or
+    /// take it away.
+    pub fn set_fps_own(&mut self, game: &str, own: bool) {
+        let g = game.trim().to_lowercase();
+        if g.is_empty() {
+            return;
+        }
+        if !own {
+            self.fps_games.remove(&g);
+        } else if !self.fps_games.contains_key(&g) && self.fps_games.len() < FPS_GAMES_MAX {
+            self.fps_games.insert(g, self.fps_look_all());
         }
     }
 
@@ -613,5 +704,31 @@ mod tests {
             Config::parse("[profiles.game]\nsize = 999\ntheme = \"pink\"\n[profiles.party]\nsize = 100\n");
         assert_eq!(odd.profiles.len(), 1);
         assert_eq!((odd.profiles["game"].size, odd.profiles["game"].theme.as_str()), (200, "heat"));
+    }
+
+    #[test]
+    fn a_game_keeps_its_own_fps_panel() {
+        let mut c = Config::default();
+        let mut l = c.fps_look(Some("terraria"));
+        l.size = 125;
+        c.set_fps_look(Some("terraria"), l);
+        assert_eq!(c.fps_size, 125, "no look of its own: all games' changes");
+        c.set_fps_own("StalZoneW", true);
+        assert!(c.fps_own("stalzonew"));
+        let mut own = c.fps_look(Some("stalzonew"));
+        assert_eq!(own.size, 125, "starts as all games' look");
+        (own.corner, own.size, own.rows) = ("br".into(), 150, vec!["ping".into()]);
+        c.set_fps_look(Some("STALZONEW"), own.clone());
+        assert_eq!(c.fps_look(Some("stalzonew")), own);
+        assert_eq!((c.fps_corner.as_str(), c.fps_size), ("tl", 125), "all games' look stays");
+        assert_eq!(c.fps_look(None), c.fps_look(Some("terraria")));
+        // through the file; a broken look is fixed like the settings
+        assert_eq!(Config::parse(&c.to_toml()), c);
+        let odd =
+            Config::parse("[fps_games.Civ]\ncorner = \"middle\"\nsize = 900\nrows = [\"ping\", \"x\"]\n");
+        let l = odd.fps_look(Some("civ"));
+        assert_eq!((l.corner.as_str(), l.size, l.rows.len()), ("tl", FPS_SIZE_MAX, 1));
+        c.set_fps_own("stalzonew", false);
+        assert_eq!(c.fps_look(Some("stalzonew")).corner, "tl", "back to all games' look");
     }
 }

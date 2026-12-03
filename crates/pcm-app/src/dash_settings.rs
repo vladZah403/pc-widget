@@ -67,6 +67,34 @@ pub struct SettingsTab {
     /// The FPS panel over a made-up game, and what it was drawn for.
     preview: Option<egui::TextureHandle>,
     preview_key: String,
+    /// The FPS panel card edits this game's look (None: all games').
+    fps_for: Option<String>,
+    /// Games played (newest first) for that choice, and when they were listed.
+    played: Vec<String>,
+    played_at: Option<Instant>,
+}
+
+/// How many games the FPS panel card offers besides "all games".
+const FPS_GAMES_SHOWN: usize = 12;
+
+/// The program names of the recorded games, the newest first, each once
+/// ("2026-11-22_13-05-41_civilizationvi.pcms" -> "civilizationvi").
+fn games_played(dir: &std::path::Path) -> Vec<String> {
+    let mut files: Vec<String> = std::fs::read_dir(dir)
+        .map(|rd| rd.flatten().filter_map(|e| e.file_name().into_string().ok()).collect())
+        .unwrap_or_default();
+    files.sort_unstable_by(|a, b| b.cmp(a));
+    let mut games: Vec<String> = Vec::new();
+    for f in files {
+        let Some(stem) = f.strip_suffix(".pcms") else { continue };
+        if let Some(g) = stem.splitn(3, '_').nth(2).map(str::to_lowercase)
+            && !g.is_empty()
+            && !games.contains(&g)
+        {
+            games.push(g);
+        }
+    }
+    games
 }
 
 /// What the cards read besides the settings, and what a button asks for.
@@ -628,6 +656,11 @@ impl SettingsTab {
         self.search = text;
     }
 
+    /// Start with the FPS panel card on this game (test runs' screenshots).
+    pub fn fps_for(&mut self, game: String) {
+        self.fps_for = Some(game);
+    }
+
     /// The FPS panel: on or off, its look, rows, corner, size, background and a sample.
     fn fps_panel(
         &mut self,
@@ -647,47 +680,64 @@ impl SettingsTab {
                     toggle(ui, &tr("Показывать FPS-панель (Ctrl+Alt+F)"), "", &mut c.fps_panel);
                     ui.add_enabled_ui(c.fps_panel, |ui| {
                         sep(ui);
-                        let looks = ["card", "classic", "line"];
-                        let at = looks.iter().position(|k| *k == c.fps_style);
-                        let items = strings(&["карточка", "как в 1.8", "строка"]);
-                        if let Some(i) = choice(ui, &tr("Вид панели"), "", &items, at, "fps-look") {
-                            c.fps_style = looks[i].to_string();
-                        }
-                        sep(ui);
-                        note(ui, &tr("Кроме FPS показывать:"), 10.0, 8.0);
-                        let pills: Vec<(String, bool, bool)> = FPS_ROWS
-                            .iter()
-                            .map(|(k, n)| (tr(n), c.fps_rows.iter().any(|r| r == k), true))
-                            .collect();
-                        if let Some(i) = chips(ui, &pills, "fps-rows") {
-                            flip(&mut c.fps_rows, FPS_ROWS[i].0);
-                        }
-                        ui.add_space(12.0);
-                        sep(ui);
-                        let corners = ["tl", "tr", "bl", "br"];
-                        let at = corners.iter().position(|k| *k == c.fps_corner);
-                        let items =
-                            strings(&["слева вверху", "справа вверху", "слева внизу", "справа внизу"]);
-                        if let Some(i) = choice(ui, &tr("Угол панели"), "", &items, at, "fps-corner")
-                        {
-                            c.fps_corner = corners[i].to_string();
-                        }
-                        sep(ui);
-                        let mut size = c.fps_size as f32;
-                        let range = config::FPS_SIZE_MIN as f32..=config::FPS_SIZE_MAX as f32;
-                        if slider(ui, &tr("Размер панели"), &mut size, range, 5.0, Some(100.0), "fps-size")
-                        {
-                            c.fps_size = size as u32;
-                        }
-                        sep(ui);
-                        let mut a = (c.fps_bg * 100.0).round();
-                        let range = (config::FPS_BG_MIN * 100.0)..=100.0;
-                        if slider(ui, &tr("Фон панели"), &mut a, range, 5.0, None, "fps-bg") {
-                            c.fps_bg = a / 100.0;
+                        let game = self.fps_game_choice(ui, c);
+                        let mine = game.as_deref().is_none_or(|g| c.fps_own(g));
+                        let mut l = c.fps_look(game.as_deref());
+                        let before = l.clone();
+                        ui.add_enabled_ui(mine, |ui| {
+                            let looks = ["card", "classic", "line"];
+                            let at = looks.iter().position(|k| *k == l.style);
+                            let items = strings(&["карточка", "как в 1.8", "строка"]);
+                            if let Some(i) = choice(ui, &tr("Вид панели"), "", &items, at, "fps-look")
+                            {
+                                l.style = looks[i].to_string();
+                            }
+                            sep(ui);
+                            note(ui, &tr("Кроме FPS показывать:"), 10.0, 8.0);
+                            let pills: Vec<(String, bool, bool)> = FPS_ROWS
+                                .iter()
+                                .map(|(k, n)| (tr(n), l.rows.iter().any(|r| r == k), true))
+                                .collect();
+                            if let Some(i) = chips(ui, &pills, "fps-rows") {
+                                flip(&mut l.rows, FPS_ROWS[i].0);
+                            }
+                            ui.add_space(12.0);
+                            sep(ui);
+                            let corners = ["tl", "tr", "bl", "br"];
+                            let at = corners.iter().position(|k| *k == l.corner);
+                            let items =
+                                strings(&["слева вверху", "справа вверху", "слева внизу", "справа внизу"]);
+                            if let Some(i) = choice(ui, &tr("Угол панели"), "", &items, at, "fps-corner")
+                            {
+                                l.corner = corners[i].to_string();
+                            }
+                            sep(ui);
+                            let mut size = l.size as f32;
+                            let range = config::FPS_SIZE_MIN as f32..=config::FPS_SIZE_MAX as f32;
+                            if slider(
+                                ui,
+                                &tr("Размер панели"),
+                                &mut size,
+                                range,
+                                5.0,
+                                Some(100.0),
+                                "fps-size",
+                            ) {
+                                l.size = size as u32;
+                            }
+                            sep(ui);
+                            let mut a = (l.bg * 100.0).round();
+                            let range = (config::FPS_BG_MIN * 100.0)..=100.0;
+                            if slider(ui, &tr("Фон панели"), &mut a, range, 5.0, None, "fps-bg") {
+                                l.bg = a / 100.0;
+                            }
+                        });
+                        if mine && l != before {
+                            c.set_fps_look(game.as_deref(), l.clone());
                         }
                         sep(ui);
                         note(ui, &tr("Пример — так панель будет выглядеть поверх игры:"), 10.0, 8.0);
-                        self.show_preview(ui, c, fonts, theme, key);
+                        self.show_preview(ui, &l, fonts, theme, key);
                         ui.add_space(10.0);
                     });
                 });
@@ -732,27 +782,71 @@ impl SettingsTab {
         });
     }
 
+    /// "Настройки для": all games or one of the games played, and for that
+    /// one whether it has a panel of its own. The game picked.
+    fn fps_game_choice(&mut self, ui: &mut Ui, c: &mut Config) -> Option<String> {
+        if self.played_at.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
+            self.played = games_played(&crate::dash_sessions::dir());
+            self.played_at = Some(Instant::now());
+        }
+        // the games with a look of their own first, then the latest played
+        let mut games: Vec<String> = c.fps_games.keys().cloned().collect();
+        for g in &self.played {
+            if games.len() >= FPS_GAMES_SHOWN {
+                break;
+            }
+            if !games.contains(g) {
+                games.push(g.clone());
+            }
+        }
+        if games.is_empty() {
+            self.fps_for = None;
+            return None;
+        }
+        if self.fps_for.as_ref().is_some_and(|g| !games.contains(g)) {
+            self.fps_for = None;
+        }
+        note(ui, &tr("Настройки для:"), 10.0, 8.0);
+        let mut pills = vec![(tr("Все игры"), self.fps_for.is_none(), true)];
+        for g in &games {
+            let name =
+                if c.fps_own(g) { trf("{game} (своя)", &[("game", g.clone())]) } else { g.clone() };
+            pills.push((name, self.fps_for.as_ref() == Some(g), true));
+        }
+        if let Some(i) = chips(ui, &pills, "fps-for") {
+            self.fps_for = i.checked_sub(1).map(|i| games[i].clone());
+        }
+        ui.add_space(12.0);
+        if let Some(g) = &self.fps_for {
+            sep(ui);
+            let mut own = c.fps_own(g);
+            let hint = tr("Выключено — панель как у всех игр");
+            if toggle(ui, &tr("Своя панель для этой игры"), &hint, &mut own) {
+                c.set_fps_own(g, own);
+            }
+        }
+        sep(ui);
+        self.fps_for.clone()
+    }
+
     /// The FPS panel as the settings stand, over a made-up game picture;
     /// drawn again only when something it shows changes.
     fn show_preview(
         &mut self,
         ui: &mut Ui,
-        c: &Config,
+        l: &config::FpsLook,
         fonts: &mut Fonts,
         theme: Option<&Theme>,
         theme_key: &str,
     ) {
         let Some(theme) = theme else { return };
         let ppp = ui.ctx().pixels_per_point();
-        let key = format!(
-            "{}{:?}{}{}{}{theme_key}{ppp}",
-            c.fps_style, c.fps_rows, c.fps_bg, c.fps_size, c.fps_corner
-        );
+        let key = format!("{}{:?}{}{}{}{theme_key}{ppp}", l.style, l.rows, l.bg, l.size, l.corner);
         if self.preview_key != key || self.preview.is_none() {
-            let info = sample_game().keep(&c.fps_rows);
-            let look = Look::from_name(&c.fps_style);
+            let info = sample_game().keep(&l.rows);
+            let look = Look::from_name(&l.style);
             let sc = theme.scale();
-            let Some(pm) = preview(fonts, ppp, c.fps_size, &sc, &info, look, c.fps_bg, &c.fps_corner) else {
+            let Some(pm) = preview(fonts, ppp, l.size, &sc, &info, look, l.bg, &l.corner) else {
                 return;
             };
             let img = egui::ColorImage::from_rgba_premultiplied(
@@ -1122,4 +1216,26 @@ fn updates(ui: &mut Ui, c: &mut Config, env: &mut Env) {
 fn allow_foreground() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
     unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn games_played_newest_first_once() {
+        let dir = std::env::temp_dir().join(format!("pcm-played-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in [
+            "2026-11-28_21-00-00_civilizationvi.pcms",
+            "2026-11-30_20-00-00_stalzonew.pcms",
+            "2026-11-29_18-00-00_Terraria.pcms",
+            "2026-11-27_18-00-00_stalzonew.pcms",
+            "2026-11-30_10-00-00_my_game.pcms",
+            "notes.txt",
+        ] {
+            std::fs::write(dir.join(f), b"").unwrap();
+        }
+        let games = super::games_played(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(games, ["stalzonew", "my_game", "terraria", "civilizationvi"]);
+    }
 }

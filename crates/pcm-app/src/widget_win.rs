@@ -1413,6 +1413,7 @@ impl App {
         c.fps_style = new.fps_style;
         c.fps_rows = new.fps_rows;
         c.fps_bg = new.fps_bg;
+        c.fps_games = new.fps_games;
         c.auto_game = new.auto_game;
         c.alerts = new.alerts;
         c.quiet_games = new.quiet_games;
@@ -1474,6 +1475,7 @@ impl App {
         } else if (&self.cfg.fps_corner, self.cfg.fps_size, self.cfg.fps_panel, &self.cfg.fps_style)
             != (&old.fps_corner, old.fps_size, old.fps_panel, &old.fps_style)
             || (&self.cfg.fps_rows, self.cfg.fps_bg) != (&old.fps_rows, old.fps_bg)
+            || self.cfg.fps_games != old.fps_games
         {
             self.fps_tick();
         }
@@ -1550,11 +1552,11 @@ impl App {
         self.game_fps = game.is_some();
         match &game {
             Some(g) if self.cfg.fps_panel => {
-                let info = overlay_info(g, self.data.as_ref()).keep(&self.cfg.fps_rows);
+                let l = self.cfg.fps_look(Some(&g.name)); // the game's own, or all games'
+                let info = overlay_info(g, self.data.as_ref()).keep(&l.rows);
                 let sc = self.theme().scale();
-                let look = Look::from_name(&self.cfg.fps_style);
-                let c = &self.cfg;
-                self.overlay.show(&mut self.fonts, &sc, &info, g, &c.fps_corner, c.fps_size, look, c.fps_bg);
+                let look = Look::from_name(&l.style);
+                self.overlay.show(&mut self.fonts, &sc, &info, g, &l.corner, l.size, look, l.bg);
             }
             _ => self.overlay.hide(),
         }
@@ -1915,6 +1917,7 @@ impl App {
         const LAST_SESSION: usize = 9;
         const AUTO_GAME: usize = 11;
         const DASHBOARD: usize = 12;
+        const FPS_OWN: usize = 13;
         const PROFILE: usize = 90;
         const CORNER: usize = 70;
         const FPS_SIZE: usize = 80;
@@ -1922,6 +1925,10 @@ impl App {
         let sizes = [80u32, 100, 125, 150, 200];
         let alphas = [100u32, 90, 80, 70, 60];
         let games = [("hide", tr("Прятать")), ("dim", tr("Делать прозрачным")), ("off", tr("Не трогать"))];
+        // the corner and size items change the look over the game being
+        // recorded when it has one of its own, else all games'
+        let game = self.recorder.game().map(str::to_string);
+        let fps_look = self.cfg.fps_look(game.as_deref());
         let corners = [
             ("tl", tr("Слева сверху")),
             ("tr", tr("Справа сверху")),
@@ -2035,14 +2042,19 @@ impl App {
             let off = if self.cfg.fps { 0 } else { MF_GRAYED };
             let panel_text = wide(&tr("Показывать FPS-панель (Ctrl+Alt+F)"));
             AppendMenuW(fm, MF_STRING | off | check(self.cfg.fps_panel), FPS_PANEL, panel_text.as_ptr());
+            if let Some(g) = &game {
+                let own = check(self.cfg.fps_own(g));
+                let text = wide(&trf("Своя панель для {game}", &[("game", g.clone())]));
+                AppendMenuW(fm, MF_STRING | off | own, FPS_OWN, text.as_ptr());
+            }
             AppendMenuW(fm, MF_SEPARATOR, 0, null());
             for (i, (key, name)) in corners.iter().enumerate() {
-                let on = check(self.cfg.fps_corner == *key);
+                let on = check(fps_look.corner == *key);
                 AppendMenuW(fm, MF_STRING | off | on, CORNER + i, wide(name).as_ptr());
             }
             AppendMenuW(fm, MF_SEPARATOR, 0, null());
             for (i, sz) in config::FPS_SIZES.iter().enumerate() {
-                let on = check(self.cfg.fps_size == *sz);
+                let on = check(fps_look.size == *sz);
                 AppendMenuW(
                     fm,
                     MF_STRING | off | on,
@@ -2112,14 +2124,25 @@ impl App {
                     self.save();
                     return;
                 }
+                FPS_OWN => {
+                    if let Some(g) = &game {
+                        let own = !self.cfg.fps_own(g);
+                        self.cfg.set_fps_own(g, own);
+                        self.save();
+                        self.fps_tick();
+                    }
+                    return;
+                }
                 c if (CORNER..CORNER + corners.len()).contains(&c) => {
-                    self.cfg.fps_corner = corners[c - CORNER].0.into();
+                    let look = config::FpsLook { corner: corners[c - CORNER].0.into(), ..fps_look };
+                    self.cfg.set_fps_look(game.as_deref(), look);
                     self.save();
                     self.fps_tick();
                     return;
                 }
                 c if (FPS_SIZE..FPS_SIZE + config::FPS_SIZES.len()).contains(&c) => {
-                    self.cfg.fps_size = config::FPS_SIZES[c - FPS_SIZE];
+                    let look = config::FpsLook { size: config::FPS_SIZES[c - FPS_SIZE], ..fps_look };
+                    self.cfg.set_fps_look(game.as_deref(), look);
                     self.save();
                     self.fps_tick();
                     return;
