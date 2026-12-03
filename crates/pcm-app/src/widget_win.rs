@@ -1430,6 +1430,7 @@ impl App {
         c.window_mica = new.window_mica;
         c.widget_style = new.widget_style;
         c.check_updates = new.check_updates;
+        c.update_beta = new.update_beta;
         c.weekly = new.weekly;
         c.home_hidden = new.home_hidden;
         c.home_order = new.home_order;
@@ -1466,6 +1467,9 @@ impl App {
         if self.cfg.check_updates != old.check_updates {
             self.checker.set_enabled(self.cfg.check_updates);
             self.fill_update();
+        }
+        if self.cfg.update_beta != old.update_beta {
+            self.checker.set_beta(self.cfg.update_beta);
         }
         if self.cfg.in_games != old.in_games {
             self.check_games();
@@ -2803,7 +2807,7 @@ pub fn run(report: Option<String>, open: Option<usize>) -> i32 {
         }
         let cfg_path = data_dir().join("config-2.toml");
         let cfg = load_or_migrate(&cfg_path);
-        let check_updates = cfg.check_updates;
+        let (check_updates, update_beta) = (cfg.check_updates, cfg.update_beta);
         let args: Vec<String> = std::env::args().skip(1).collect();
         if let elevation::Start::Leave = elevation::at_start(cfg.run_as_admin, &args) {
             return 0; // an elevated copy took over
@@ -3047,7 +3051,7 @@ pub fn run(report: Option<String>, open: Option<usize>) -> i32 {
                 history_trimmed: 0,
                 history_buf: Vec::new(),
                 autostart: None,
-                checker: Checker::start(hwnd as isize, check_updates),
+                checker: Checker::start(hwnd as isize, check_updates, update_beta),
                 updater: None,
                 manual_check: None,
             })

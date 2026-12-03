@@ -181,6 +181,8 @@ const INDEX: &[(&str, &[&str])] = &[
             "Угол панели",
             "Размер панели",
             "Фон панели",
+            "Настройки для:",
+            "Своя панель для этой игры",
         ],
     ),
     (
@@ -196,7 +198,7 @@ const INDEX: &[(&str, &[&str])] = &[
         ],
     ),
     ("Пинг", &["Куда отправлять пинг", "Сервер", "Свой адрес:"]),
-    ("Обновления", &["Проверять обновления", "Проверить сейчас"]),
+    ("Обновления", &["Проверять обновления", "Получать бета-версии", "Проверить сейчас"]),
 ];
 
 thread_local! {
@@ -1176,6 +1178,11 @@ fn updates(ui: &mut Ui, c: &mut Config, env: &mut Env) {
     let version = format!("PC Monitor {}", crate::APP_VERSION);
     card(ui, glyph::UPDATE, &tr("Обновления"), &version, |ui| {
         toggle(ui, &tr("Проверять обновления"), "", &mut c.check_updates);
+        sep(ui);
+        ui.add_enabled_ui(c.check_updates, |ui| {
+            let hint = tr("Новое раньше всех; бета может быть с ошибками. Тоже с подписью");
+            toggle(ui, &tr("Получать бета-версии"), &hint, &mut c.update_beta);
+        });
         sep(ui);
         ui.add_space(10.0);
         if small_button(ui, &tr("Проверить сейчас"), false, "check-now") {

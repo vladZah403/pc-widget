@@ -50,16 +50,18 @@ pub struct CheckState {
 pub struct Checker {
     state: Arc<Mutex<CheckState>>,
     enabled: Arc<AtomicBool>,
+    beta: Arc<AtomicBool>,
     wake: Sender<()>,
 }
 
 impl Checker {
     /// The background check: first soon after the start, then every 6 hours.
-    pub fn start(hwnd: isize, enabled: bool) -> Checker {
+    pub fn start(hwnd: isize, enabled: bool, beta: bool) -> Checker {
         let state = Arc::new(Mutex::new(CheckState::default()));
         let on = Arc::new(AtomicBool::new(enabled));
+        let beta = Arc::new(AtomicBool::new(beta));
         let (wake, rx) = std::sync::mpsc::channel::<()>();
-        let (st, on2) = (state.clone(), on.clone());
+        let (st, on2, beta2) = (state.clone(), on.clone(), beta.clone());
         let _ = std::thread::Builder::new().name("update-check".into()).spawn(move || {
             let mut wait = FIRST_CHECK;
             loop {
@@ -71,7 +73,7 @@ impl Checker {
                 if !on2.load(Ordering::Relaxed) {
                     continue;
                 }
-                let result = check();
+                let result = check(beta2.load(Ordering::Relaxed));
                 if let Ok(mut s) = st.lock() {
                     s.checks += 1;
                     match result {
@@ -82,7 +84,15 @@ impl Checker {
                 post(hwnd);
             }
         });
-        Checker { state, enabled: on, wake }
+        Checker { state, enabled: on, beta, wake }
+    }
+
+    /// Betas too, or releases only; looks again right away.
+    pub fn set_beta(&self, on: bool) {
+        self.beta.store(on, Ordering::Relaxed);
+        if self.enabled.load(Ordering::Relaxed) {
+            self.check_now();
+        }
     }
 
     pub fn check_now(&self) {
@@ -101,17 +111,23 @@ impl Checker {
     }
 }
 
-/// One look at the latest release.
-fn check() -> Result<Option<Release>, String> {
+/// One look at the latest release (with `beta`: at the latest releases,
+/// signed betas among them).
+fn check(beta: bool) -> Result<Option<Release>, String> {
+    let url = if beta { update::LIST_API } else { update::LATEST_API };
     let body = pcm_win::http::get(
-        update::LATEST_API,
+        url,
         &agent(),
         &[("Accept", "application/vnd.github+json")],
-        1 << 20,
+        4 << 20,
         &mut |_| (),
     )?;
     let info: serde_json::Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
-    Ok(update::newer_release(&info, APP_VERSION))
+    Ok(if beta {
+        update::newest_release(&info, APP_VERSION)
+    } else {
+        update::newer_release(&info, APP_VERSION)
+    })
 }
 
 // ---------- the update ----------

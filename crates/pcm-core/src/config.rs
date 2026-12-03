@@ -200,6 +200,8 @@ pub struct Config {
     pub window_mica: bool,
     /// Look for a new version every 6 hours.
     pub check_updates: bool,
+    /// Betas too (signed pre-releases), not only releases.
+    pub update_beta: bool,
     /// The newest version the user has been told about.
     pub update_seen: String,
     /// "Итоги недели": a card once a week with the PC's and the games' time.
@@ -264,6 +266,7 @@ impl Default for Config {
             window_nav_small: false,
             window_mica: false,
             check_updates: true,
+            update_beta: false,
             update_seen: String::new(),
             weekly: true,
             weekly_last: 0,

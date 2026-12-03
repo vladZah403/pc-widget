@@ -10,6 +10,8 @@ use serde_json::Value;
 pub const REPO: &str = "vladZah403/pc-widget";
 pub const LATEST_API: &str = "https://api.github.com/repos/vladZah403/pc-widget/releases/latest";
 pub const RELEASES_URL: &str = "https://github.com/vladZah403/pc-widget/releases";
+/// The latest releases, betas (pre-releases) too: the beta channel reads these.
+pub const LIST_API: &str = "https://api.github.com/repos/vladZah403/pc-widget/releases?per_page=15";
 pub const ZIP_NAME: &str = "PC-Monitor.zip";
 /// The zip's minisign signature, made with the key on Vlad's PC.
 pub const SIG_NAME: &str = "PC-Monitor.zip.minisig";
@@ -73,7 +75,7 @@ impl Release {
 fn is_tag_page(url: &str) -> bool {
     url.strip_prefix(RELEASES_URL)
         .and_then(|r| r.strip_prefix("/tag/"))
-        .is_some_and(|tag| tag.starts_with('v') && parse_version(tag).is_some())
+        .is_some_and(|tag| tag.starts_with('v') && parse_full(tag).is_some())
 }
 
 /// A release file named `name` from GitHub's JSON, or None when it's missing
@@ -123,6 +125,92 @@ pub fn newer_release(info: &Value, current: &str) -> Option<Release> {
         zip: asset(info, ZIP_NAME, MAX_ZIP),
         sig: asset(info, SIG_NAME, MAX_SIG),
     })
+}
+
+/// A version with its beta part: ([2, 1, 0], Some(("beta", 2))).
+type FullVersion = (Vec<u32>, Option<(String, u32)>);
+
+/// "2.1.0-beta.2" -> ([2, 1, 0], Some(("beta", 2))); a release has no
+/// second part. None unless the numbers are plain and the tail is
+/// "<letters>.<number>" or "<letters><number>".
+fn parse_full(text: &str) -> Option<FullVersion> {
+    let t = text.trim();
+    let t = t.strip_prefix('v').unwrap_or(t);
+    let (nums, pre) = match t.split_once('-') {
+        Some((n, p)) => (n, Some(p)),
+        None => (t, None),
+    };
+    let nums = parse_version(nums)?;
+    let pre = match pre {
+        None => None,
+        Some(p) => {
+            let label: String = p.chars().take_while(|c| c.is_ascii_alphabetic()).collect();
+            let rest = p[label.len()..].trim_start_matches('.');
+            let n = if rest.is_empty() { 0 } else { rest.parse().ok()? };
+            if label.is_empty() {
+                return None;
+            }
+            Some((label.to_ascii_lowercase(), n))
+        }
+    };
+    Some((nums, pre))
+}
+
+/// Is `got` newer than `have`, betas counted: 2.1.0 > 2.1.0-rc.1 >
+/// 2.1.0-beta.2 > 2.1.0-beta.1 > 2.0.9.
+fn newer_full(got: &FullVersion, have: &FullVersion) -> bool {
+    if newer(&got.0, &have.0) {
+        return true;
+    }
+    if newer(&have.0, &got.0) {
+        return false;
+    }
+    match (&got.1, &have.1) {
+        (None, Some(_)) => true,
+        (Some(g), Some(h)) => g > h,
+        _ => false,
+    }
+}
+
+/// The beta channel: the newest of GitHub's releases list (pre-releases
+/// too) that is newer than `current`. A beta is offered only with its zip
+/// and signature (it updates in place or not at all); a release as
+/// newer_release offers it.
+pub fn newest_release(list: &Value, current: &str) -> Option<Release> {
+    let have = parse_full(current)?;
+    let mut best: Option<(FullVersion, Release)> = None;
+    for info in list.as_array()? {
+        if info.get("draft").and_then(Value::as_bool) != Some(false) {
+            continue;
+        }
+        let Some(got) = info.get("tag_name").and_then(Value::as_str).and_then(parse_full) else { continue };
+        if !newer_full(&got, &have) || best.as_ref().is_some_and(|(b, _)| !newer_full(&got, b)) {
+            continue;
+        }
+        let pre = info.get("prerelease").and_then(Value::as_bool) == Some(true);
+        let release = if pre || got.1.is_some() {
+            let tag = info.get("tag_name").and_then(Value::as_str).unwrap_or("");
+            let r = Release {
+                version: tag.trim().trim_start_matches('v').to_string(),
+                page: info
+                    .get("html_url")
+                    .and_then(Value::as_str)
+                    .filter(|u| is_tag_page(u))
+                    .map_or_else(|| format!("{RELEASES_URL}/latest"), str::to_string),
+                zip: asset(info, ZIP_NAME, MAX_ZIP),
+                sig: asset(info, SIG_NAME, MAX_SIG),
+            };
+            if !r.installable() {
+                continue;
+            }
+            r
+        } else {
+            let Some(r) = newer_release(info, current) else { continue };
+            r
+        };
+        best = Some((got, release));
+    }
+    best.map(|(_, r)| r)
 }
 
 /// Is `zip` signed (minisign) with the key whose public half is `public_key`?
@@ -240,6 +328,47 @@ mod tests {
         assert!(newer_release(&info, "2.0.1").is_none(), "the same version is not newer");
         assert!(newer_release(&info, "2.0.1-beta.2").is_some(), "a beta gets its release");
         assert!(newer_release(&info, "2.0.2-beta.1").is_none());
+    }
+
+    #[test]
+    fn beta_versions_in_order() {
+        let v = |t: &str| parse_full(t).unwrap();
+        assert_eq!(v("v2.1.0-beta.2"), (vec![2, 1, 0], Some(("beta".into(), 2))));
+        assert_eq!(v("2.1.0-rc1"), (vec![2, 1, 0], Some(("rc".into(), 1))));
+        assert!(
+            parse_full("2.1.0-").is_none()
+                && parse_full("2.1.0-.3").is_none()
+                && parse_full("2.1.0-beta.x").is_none()
+        );
+        let order = ["2.0.9", "2.1.0-beta.1", "2.1.0-beta.2", "2.1.0-rc.1", "2.1.0", "2.1.1-beta.1"];
+        for w in order.windows(2) {
+            assert!(newer_full(&v(w[1]), &v(w[0])), "{} > {}", w[1], w[0]);
+            assert!(!newer_full(&v(w[0]), &v(w[1])));
+        }
+        assert!(!newer_full(&v("2.1.0"), &v("2.1.0")));
+    }
+
+    #[test]
+    fn the_beta_channel_picks_the_newest() {
+        let signed = || serde_json::json!([asset_json(ZIP_NAME, 7_000_000), asset_json(SIG_NAME, 300)]);
+        let mut beta = release_json("v2.1.0-beta.1", signed());
+        beta["prerelease"] = true.into();
+        let mut unsigned =
+            release_json("v2.1.0-beta.2", serde_json::json!([asset_json(ZIP_NAME, 7_000_000)]));
+        unsigned["prerelease"] = true.into();
+        let mut draft = release_json("v2.2.0", signed());
+        draft["draft"] = true.into();
+        let list = serde_json::json!([draft, unsigned, beta, release_json("v2.0.4", signed())]);
+        let r = newest_release(&list, "2.0.4").expect("the signed beta");
+        assert_eq!(
+            (r.version.as_str(), r.page.as_str()),
+            ("2.1.0-beta.1", "https://github.com/vladZah403/pc-widget/releases/tag/v2.1.0-beta.1")
+        );
+        assert!(newest_release(&list, "2.1.0-beta.1").is_none(), "nothing newer that is signed");
+        // the release after the beta wins over it
+        let list = serde_json::json!([release_json("v2.1.0", signed()), list[2].clone()]);
+        assert_eq!(newest_release(&list, "2.1.0-beta.1").unwrap().version, "2.1.0");
+        assert_eq!(newest_release(&list, "2.0.4").unwrap().version, "2.1.0");
     }
 
     #[test]
