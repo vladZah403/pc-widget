@@ -712,3 +712,10 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 Медленно: видео и загрузки будут тормозить	Slow: video and downloads will stall	Повільно: відео й завантаження гальмуватимуть	Langsam: Video und Downloads werden stocken
 Пинг высокий для онлайн-игр	The ping is high for online games	Пінг високий для онлайн-ігор	Der Ping ist hoch für Online-Spiele
 {when} — {down} / {up} Мбит/с, пинг {ping} мс	{when}: {down} / {up} Mbit/s, ping {ping} ms	{when} — {down} / {up} Мбіт/с, пінг {ping} мс	{when}: {down} / {up} Mbit/s, Ping {ping} ms
+Очищаю…	Cleaning…	Очищаю…	Räume auf…
+Освобождено {v}; оставлено файлов: {n} (заняты или свежие)	{v} freed; {n} files left (in use or recent)	Звільнено {v}; залишено файлів: {n} (зайняті або свіжі)	{v} freigegeben; {n} Dateien bleiben (in Benutzung oder neu)
+Очистить…	Clean up…	Очистити…	Aufräumen…
+{name} (старше суток)	{name} (older than a day)	{name} (старші за добу)	{name} (älter als ein Tag)
+Удаляется насовсем, без корзины. Файлы, занятые программами, останутся.	Deleted for good, not to the Recycle Bin. Files programs are using stay.	Видаляється назовсім, без кошика. Файли, зайняті програмами, залишаться.	Endgültig gelöscht, nicht in den Papierkorb. Von Programmen benutzte Dateien bleiben.
+Очистить	Clean up	Очистити	Aufräumen
+Отмена	Cancel	Скасувати	Abbrechen

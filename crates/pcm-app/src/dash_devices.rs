@@ -550,6 +550,52 @@ fn stress_card(ui: &mut Ui, w: f32, d: &Data, sc: &Scale, stop_at: f32) {
     }
 }
 
+/// "Очистить": what is ticked, a cleanup running, and what it freed.
+struct Clean {
+    asking: bool,
+    bin: bool,
+    temp: bool,
+    updates: bool,
+    running: bool,
+    /// Bytes freed and files left (in use or fresh).
+    result: Option<(u64, u32)>,
+}
+
+static CLEAN: Mutex<Clean> =
+    Mutex::new(Clean { asking: false, bin: true, temp: true, updates: true, running: false, result: None });
+
+/// Empty what is ticked on a thread, then count the drive again.
+fn start_clean(bin: bool, temp: bool, updates: bool) {
+    use pcm_win::cleanup;
+    if let Ok(mut c) = CLEAN.lock() {
+        if c.running {
+            return;
+        }
+        c.running = true;
+        c.asking = false;
+    }
+    let _ = std::thread::Builder::new().name("cleanup".into()).spawn(move || {
+        let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+        let (mut bytes, mut kept) = (0u64, 0u32);
+        if bin && let Some(b) = cleanup::empty_recycle_bin(&drive) {
+            bytes += b;
+        }
+        let admin = pcm_win::system::is_admin();
+        for (on, dir) in [(temp, cleanup::temp_folder()), (updates && admin, cleanup::updates_folder())] {
+            if let (true, Some(dir)) = (on, dir) {
+                let f = cleanup::clean(&dir, cleanup::KEEP);
+                bytes += f.bytes;
+                kept += f.kept;
+            }
+        }
+        if let Ok(mut c) = CLEAN.lock() {
+            c.running = false;
+            c.result = Some((bytes, kept));
+        }
+        start_scan();
+    });
+}
+
 /// "12,4 ГБ" or "850 МБ".
 fn size(bytes: u64) -> String {
     let gb = bytes as f64 / (1u64 << 30) as f64;
@@ -571,7 +617,19 @@ fn disk_use(ui: &mut Ui, w: f32) {
         .map(|(items, _)| items.iter().filter(|i| i.bytes >= 1 << 20).take(DISK_ROWS).cloned().collect())
         .unwrap_or_default();
     let row_h = 36.0;
-    let h = 76.0 + rows.len() as f32 * row_h + if rows.is_empty() { 0.0 } else { 8.0 };
+    let (asking, cleaning, result) =
+        CLEAN.lock().map(|c| (c.asking, c.running, c.result)).unwrap_or_default();
+    // the cleanable places and their sizes, from the count
+    let size_of_named = |name: &str| {
+        done.as_ref().and_then(|(items, _)| items.iter().find(|i| i.named && i.name == name)).map(|i| i.bytes)
+    };
+    let places = [
+        ("Корзина", size_of_named("Корзина")),
+        ("Временные файлы", size_of_named("Временные файлы")),
+        ("Загрузки обновлений Windows", size_of_named("Загрузки обновлений Windows")),
+    ];
+    let ask_h = if asking { 3.0 * 34.0 + 64.0 } else { 0.0 };
+    let h = 76.0 + ask_h + rows.len() as f32 * row_h + if rows.is_empty() { 0.0 } else { 8.0 };
     let (r, _) = ui.allocate_exact_size(vec2(w, h), egui::Sense::hover());
     // test runs: count right away and show the card (PCM_DISK_SCAN=1)
     if std::env::var_os("PCM_DISK_SCAN").is_some() {
@@ -582,7 +640,14 @@ fn disk_use(ui: &mut Ui, w: f32) {
     }
     let p = ui.painter().clone();
     let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
-    let sub = if running {
+    let sub = if cleaning {
+        tr("Очищаю…")
+    } else if let Some((bytes, kept)) = result.filter(|_| !running) {
+        trf(
+            "Освобождено {v}; оставлено файлов: {n} (заняты или свежие)",
+            &[("v", size(bytes)), ("n", kept.to_string())],
+        )
+    } else if running {
         trf("Считаю… файлов: {n}", &[("n", SCAN_FILES.load(Ordering::Relaxed).to_string())])
     } else if let Some((_, when)) = &done {
         trf("Посчитано в {time}", &[("time", when.clone())])
@@ -593,18 +658,101 @@ fn disk_use(ui: &mut Ui, w: f32) {
     let label = if done.is_some() { tr("Посчитать заново") } else { tr("Посчитать") };
     let bw = p.layout_no_wrap(label.clone(), bold(13.0), pal().text).size().x + 32.0;
     let b = Rect::from_min_size(pos2(r.right() - 18.0 - bw, r.top() + 18.0), vec2(bw, 32.0));
-    if running {
+    if running || cleaning {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(300));
     } else if button_at(ui, b, &label, done.is_none(), false, "disk-scan") {
         start_scan();
     }
-    let max = rows.first().map_or(1, |i| i.bytes.max(1));
+    // "Очистить…": the places to empty, ticked, and a confirmation
     let (x0, x1) = (r.left() + 18.0, r.right() - 18.0);
+    if done.is_some() && !running && !cleaning && !asking {
+        let label = tr("Очистить…");
+        let cw = p.layout_no_wrap(label.clone(), bold(13.0), pal().text).size().x + 32.0;
+        let cb = Rect::from_min_size(pos2(b.left() - 10.0 - cw, b.top()), vec2(cw, 32.0));
+        if button_at(ui, cb, &label, false, false, "disk-clean")
+            && let Ok(mut c) = CLEAN.lock()
+        {
+            c.asking = true;
+            c.result = None;
+        }
+    }
+    // test runs: the confirmation open once the count is done (PCM_DISK_CLEAN=1)
+    static ASKED_ONCE: AtomicBool = AtomicBool::new(false);
+    if std::env::var_os("PCM_DISK_CLEAN").is_some()
+        && done.is_some()
+        && !ASKED_ONCE.swap(true, Ordering::Relaxed)
+        && let Ok(mut c) = CLEAN.lock()
+    {
+        c.asking = true;
+    }
+    if asking {
+        let admin = pcm_win::system::is_admin();
+        let mut y = r.top() + 72.0;
+        let Ok(mut c) = CLEAN.lock() else { return };
+        for (k, (name, bytes)) in places.iter().enumerate() {
+            let row = Rect::from_min_size(pos2(x0, y), vec2(x1 - x0, 30.0));
+            let locked = k == 2 && !admin;
+            let on = match k {
+                0 => &mut c.bin,
+                1 => &mut c.temp,
+                _ => &mut c.updates,
+            };
+            let resp = ui.interact(row, ui.scope_id().with(("clean-row", k)), egui::Sense::click());
+            if resp.clicked() && !locked {
+                *on = !*on;
+            }
+            crate::dash_kit::switch(
+                ui,
+                &p,
+                Rect::from_min_size(pos2(x0, y + 4.0), vec2(38.0, 22.0)),
+                *on && !locked,
+                ("clean-sw", k),
+            );
+            let text = match k {
+                1 => trf("{name} (старше суток)", &[("name", tr(name))]),
+                _ => tr(name),
+            };
+            p.text(
+                pos2(x0 + 50.0, y + 15.0),
+                Align2::LEFT_CENTER,
+                text,
+                text_font(13.0),
+                if locked { pal().faint } else { pal().text },
+            );
+            let right = if locked {
+                tr("нужны права администратора")
+            } else {
+                bytes.map_or_else(|| "—".into(), size)
+            };
+            p.text(pos2(x1, y + 15.0), Align2::RIGHT_CENTER, right, text_font(12.5), pal().dim);
+            y += 34.0;
+        }
+        let (bin, temp, updates) = (c.bin, c.temp, c.updates && admin);
+        drop(c);
+        p.text(
+            pos2(x0, y + 6.0),
+            Align2::LEFT_TOP,
+            tr("Удаляется насовсем, без корзины. Файлы, занятые программами, останутся."),
+            text_font(12.0),
+            pal().faint,
+        );
+        let go = Rect::from_min_size(pos2(x1 - 120.0, y + 2.0), vec2(120.0, 30.0));
+        let cancel = Rect::from_min_size(pos2(go.left() - 110.0, y + 2.0), vec2(100.0, 30.0));
+        if button_at(ui, go, &tr("Очистить"), false, true, "clean-go") && (bin || temp || updates) {
+            start_clean(bin, temp, updates);
+        }
+        if button_at(ui, cancel, &tr("Отмена"), false, false, "clean-cancel")
+            && let Ok(mut c) = CLEAN.lock()
+        {
+            c.asking = false;
+        }
+    }
+    let max = rows.first().map_or(1, |i| i.bytes.max(1));
     let open_w = 96.0;
     let size_x = x1 - open_w - 16.0; // right edge of the size
     let bar_w = ((x1 - x0) * 0.22).clamp(80.0, 220.0);
     let bar_x = size_x - 84.0 - bar_w;
-    let mut y = r.top() + 72.0;
+    let mut y = r.top() + 72.0 + ask_h;
     for (k, it) in rows.iter().enumerate() {
         let cy = y + row_h / 2.0;
         let name = if it.named { tr(&it.name) } else { it.name.clone() };
