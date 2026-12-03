@@ -695,3 +695,20 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 смотрю журнал…	reading the log…	дивлюся журнал…	lese das Protokoll…
 Ускорять игры	Boost games	Прискорювати ігри	Spiele beschleunigen
 На время игры — самый быстрый режим питания Windows и высокий приоритет игре; после игры всё возвращается. На батарее не включается	While a game runs: Windows' fastest power mode and a high priority for the game; everything goes back after it. Not on battery	На час гри — найшвидший режим живлення Windows і високий пріоритет грі; після гри все повертається. На батареї не вмикається	Während eines Spiels: der schnellste Energiemodus von Windows und hohe Priorität für das Spiel; danach wird alles zurückgesetzt. Nicht im Akkubetrieb
+Сеть в игре: пинг {usual} мс, скачки до {worst} мс, джиттер {jitter} мс, потери {lost}%	The network in the game: ping {usual} ms, spikes up to {worst} ms, jitter {jitter} ms, {lost}% lost	Мережа в грі: пінг {usual} мс, стрибки до {worst} мс, джитер {jitter} мс, втрати {lost}%	Netz im Spiel: Ping {usual} ms, Spitzen bis {worst} ms, Jitter {jitter} ms, {lost} % verloren
+Скорость интернета	Internet speed	Швидкість інтернету	Internetgeschwindigkeit
+Меряю пинг…	Measuring the ping…	Міряю пінг…	Messe den Ping…
+Загрузка: {v} Мбит/с…	Download: {v} Mbit/s…	Завантаження: {v} Мбіт/с…	Download: {v} Mbit/s…
+Отдача: {v} Мбит/с…	Upload: {v} Mbit/s…	Віддача: {v} Мбіт/с…	Upload: {v} Mbit/s…
+Через speed.cloudflare.com, около 15 секунд и до 100 МБ трафика	Through speed.cloudflare.com, about 15 seconds and up to 100 MB of traffic	Через speed.cloudflare.com, близько 15 секунд і до 100 МБ трафіку	Über speed.cloudflare.com, etwa 15 Sekunden und bis zu 100 MB Datenverkehr
+Проверить скорость	Test the speed	Перевірити швидкість	Geschwindigkeit testen
+Не получилось: {e}	It failed: {e}	Не вийшло: {e}	Fehlgeschlagen: {e}
+Загрузка	Download	Завантаження	Download
+Джиттер	Jitter	Джитер	Jitter
+Мбит/с	Mbit/s	Мбіт/с	Mbit/s
+Хватит на всё: игры, 4K-видео и быстрые загрузки	Enough for everything: games, 4K video and fast downloads	Вистачить на все: ігри, 4K-відео й швидкі завантаження	Genug für alles: Spiele, 4K-Video und schnelle Downloads
+Хватит для игр и видео в Full HD; большие игры качаются не быстро	Enough for games and Full HD video; big games download slowly	Вистачить для ігор і відео у Full HD; великі ігри качаються не швидко	Genug für Spiele und Full-HD-Video; große Spiele laden langsam
+Для игр хватит, видео в высоком качестве может подтормаживать	Enough for games; high-quality video may stall	Для ігор вистачить, відео у високій якості може гальмувати	Reicht für Spiele; Video in hoher Qualität kann stocken
+Медленно: видео и загрузки будут тормозить	Slow: video and downloads will stall	Повільно: відео й завантаження гальмуватимуть	Langsam: Video und Downloads werden stocken
+Пинг высокий для онлайн-игр	The ping is high for online games	Пінг високий для онлайн-ігор	Der Ping ist hoch für Online-Spiele
+{when} — {down} / {up} Мбит/с, пинг {ping} мс	{when}: {down} / {up} Mbit/s, ping {ping} ms	{when} — {down} / {up} Мбіт/с, пінг {ping} мс	{when}: {down} / {up} Mbit/s, Ping {ping} ms

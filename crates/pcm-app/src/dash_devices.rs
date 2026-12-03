@@ -754,6 +754,8 @@ pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>, stop_at: f32) {
             }
         }
         ui.add_space(GAP);
+        crate::dash_speed::card(ui, w);
+        ui.add_space(GAP);
         if d.battery.is_some() || std::env::var_os("PCM_BATTERY_MONTHS").is_some() {
             battery_months(ui, w, sc);
             ui.add_space(GAP);

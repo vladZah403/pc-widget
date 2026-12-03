@@ -27,6 +27,7 @@ mod dash_procs;
 mod dash_report;
 mod dash_sessions;
 mod dash_settings;
+mod dash_speed;
 mod dashboard;
 mod diag;
 mod elevation;

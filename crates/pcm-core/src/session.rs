@@ -45,6 +45,9 @@ pub struct Sample {
     pub net: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ping: Option<u32>,
+    /// The ping got no answer this second.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lost: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

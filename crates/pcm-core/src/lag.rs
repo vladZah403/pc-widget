@@ -157,6 +157,36 @@ pub fn drops(samples: &[Sample]) -> Vec<Drop> {
     out
 }
 
+/// The network over a game: the usual ping, the worst, how much it jumps
+/// from second to second, and the share of pings without an answer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Net {
+    pub usual: u32,
+    pub worst: u32,
+    pub jitter: f32,
+    pub lost_pct: f32,
+}
+
+/// None with fewer than 10 seconds of pings (an older file has none).
+pub fn network(samples: &[Sample]) -> Option<Net> {
+    let pings: Vec<f32> = samples.iter().filter_map(|s| s.ping.map(|p| p as f32)).collect();
+    let lost = samples.iter().filter(|s| s.lost).count();
+    if pings.len() + lost < 10 || pings.is_empty() {
+        return None;
+    }
+    let jitter = if pings.len() > 1 {
+        pings.windows(2).map(|w| (w[1] - w[0]).abs()).sum::<f32>() / (pings.len() - 1) as f32
+    } else {
+        0.0
+    };
+    Some(Net {
+        usual: median(pings.clone())? as u32,
+        worst: pings.iter().copied().fold(0.0, f32::max) as u32,
+        jitter,
+        lost_pct: lost as f32 / (pings.len() + lost) as f32 * 100.0,
+    })
+}
+
 /// The cause seen most often among `drops` (Unknown last), with its count.
 pub fn main_cause(drops: &[Drop]) -> Option<(Cause, usize)> {
     let mut counts: Vec<(Cause, usize)> = Vec::new();
@@ -231,6 +261,20 @@ mod tests {
         );
         assert_eq!((d[0].from, d[0].to, d[0].usual, d[0].low), (30.0, 31.0, 100.0, 40.0));
         assert_eq!(main_cause(&d), Some((Cause::Program("msmpeng".into(), 0.0), 1)));
+    }
+
+    #[test]
+    fn the_network_in_a_game() {
+        let mut s = session(&[]);
+        for (i, x) in s.iter_mut().enumerate() {
+            x.ping = if i % 50 == 7 { None } else { Some(if i == 30 { 300 } else { 40 + (i % 3) as u32 }) };
+            x.lost = x.ping.is_none();
+        }
+        let n = network(&s).unwrap();
+        assert_eq!((n.usual, n.worst), (41, 300));
+        assert!((n.lost_pct - 2.5).abs() < 0.01, "{}", n.lost_pct);
+        assert!(n.jitter > 1.0);
+        assert!(network(&session(&[])).is_none(), "no pings recorded");
     }
 
     #[test]

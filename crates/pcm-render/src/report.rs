@@ -430,6 +430,7 @@ pub fn sample_session() -> Session {
                 disk: Some(if (140.0..143.0).contains(&f) { 95.0 } else { 3.0 }),
                 net: Some(0.2),
                 ping: Some(38),
+                lost: false,
             }
         })
         .collect();

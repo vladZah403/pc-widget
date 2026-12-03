@@ -263,6 +263,8 @@ pub struct ReportPage {
     /// "Почему лагало": the FPS drops and their causes, and whether all show.
     drops: Vec<lag::Drop>,
     drops_all: bool,
+    /// The ping over the game (sessions from 2.1 on).
+    net: Option<lag::Net>,
 }
 
 impl ReportPage {
@@ -270,6 +272,7 @@ impl ReportPage {
         let session = Session::load(p)?;
         let stats = stats(&session);
         let drops = lag::drops(&session.info.samples);
+        let net = lag::network(&session.info.samples);
         let note = std::fs::read_to_string(note_path(p)).unwrap_or_default();
         Ok(ReportPage {
             path: p.to_path_buf(),
@@ -286,6 +289,7 @@ impl ReportPage {
             icon: None,
             drops,
             drops_all: false,
+            net,
         })
     }
 
@@ -458,7 +462,12 @@ impl ReportPage {
         let shown = if self.drops_all { n } else { n.min(DROPS_SHOWN) };
         let row_h = 30.0;
         let more = n > DROPS_SHOWN;
-        let h = 64.0 + shown as f32 * row_h + if more { 36.0 } else { 0.0 } + if n == 0 { 0.0 } else { 8.0 };
+        let net_h = if self.net.is_some() { 20.0 } else { 0.0 };
+        let h = 64.0
+            + net_h
+            + shown as f32 * row_h
+            + if more { 36.0 } else { 0.0 }
+            + if n == 0 { 0.0 } else { 8.0 };
         let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
         let p = ui.painter().clone();
         panel(&p, r);
@@ -482,7 +491,27 @@ impl ReportPage {
         };
         p.text(pos2(r.right() - 18.0, r.top() + 18.0), Align2::RIGHT_TOP, &summary, bold(13.0), col);
         let (x0, x1) = (r.left() + 18.0, r.right() - 18.0);
-        let mut y = r.top() + 56.0;
+        // the network over the game: the ping, its spikes and losses
+        if let Some(n) = &self.net {
+            let line = trf(
+                "Сеть в игре: пинг {usual} мс, скачки до {worst} мс, джиттер {jitter} мс, потери {lost}%",
+                &[
+                    ("usual", n.usual.to_string()),
+                    ("worst", n.worst.to_string()),
+                    ("jitter", format!("{:.0}", n.jitter)),
+                    ("lost", dec(format!("{:.1}", n.lost_pct))),
+                ],
+            );
+            let bad = n.lost_pct >= 1.0 || n.worst >= 150 || n.jitter >= 30.0;
+            p.text(
+                pos2(x0, r.top() + 42.0),
+                Align2::LEFT_TOP,
+                line,
+                text_font(12.5),
+                if bad { pal().warn } else { pal().dim },
+            );
+        }
+        let mut y = r.top() + 56.0 + net_h;
         for (k, d) in self.drops.iter().take(shown).enumerate() {
             let cy = y + row_h / 2.0;
             if k % 2 == 1 {

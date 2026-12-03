@@ -184,6 +184,7 @@ impl Recorder {
             disk: Some(((d.io_read + d.io_write) / 1e6) as f32),
             net: Some(((d.net_down + d.net_up) / 1e6) as f32),
             ping: d.ping,
+            lost: d.ping_ready && d.ping.is_none(),
         });
     }
 
