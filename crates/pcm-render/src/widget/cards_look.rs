@@ -283,10 +283,11 @@ impl Ctx<'_> {
         }
         let t = r.t.clamp(0.0, 1.0);
         let col = self.scale.at(t);
+        // a small dial: 270° open at the bottom, as the window's instruments
         let (cx, cy, rad) = (PAD + 22.0, top + ROW_H / 2.0, 19.5);
-        self.c.arc(cx, cy, rad, 0.0, 360.0, 3.5, false, ink.track);
+        self.c.arc(cx, cy, rad, 135.0, 270.0, 3.5, true, ink.track);
         if t > 0.004 {
-            self.c.arc(cx, cy, rad, -90.0, 360.0 * t, 3.5, true, col);
+            self.c.arc(cx, cy, rad, 135.0, 270.0 * t, 3.5, true, col);
         }
         let num = [part(r.value.clone(), Style::SemiBold, 11.5, col)];
         self.c.rich(self.f, cx, cy + 4.2, &num, Align::Center);
@@ -311,6 +312,15 @@ impl Ctx<'_> {
         let t = r.t.clamp(0.0, 1.0);
         let col = self.scale.at(t);
         let (cx, cy, rad) = ((x0 + x1) / 2.0, y0 + 50.0, 33.0);
+        // the scale: a tick every 10%, lit up to the reading
+        for i in 0..=10 {
+            let a = (135.0 + 27.0 * i as f32).to_radians();
+            let lit = t > 0.004 && i as f32 * 0.1 <= t + 1e-4;
+            let (r0, r1) = (rad + 6.5, rad + if i % 5 == 0 { 11.5 } else { 9.5 });
+            let p0 = (cx + r0 * a.cos(), cy + r0 * a.sin());
+            let p1 = (cx + r1 * a.cos(), cy + r1 * a.sin());
+            self.c.line(&[p0, p1], if i % 5 == 0 { 1.6 } else { 1.1 }, if lit { col } else { ink.border });
+        }
         self.c.arc(cx, cy, rad, 135.0, 270.0, 7.0, true, ink.track);
         if t > 0.004 {
             self.c.arc(cx, cy, rad, 135.0, 270.0 * t, 7.0, true, col);
@@ -377,9 +387,14 @@ impl Ctx<'_> {
             let base = y + LINE_H / 2.0 + 4.0;
             self.c.text(self.f, PAD, base, &label, Style::Regular, 12.0, ink.dim);
             let cy = y + LINE_H / 2.0;
-            self.c.rrect(bar0, cy - 3.0, bar1, cy + 3.0, 3.0, ink.track);
-            if t > 0.004 {
-                self.c.rrect(bar0, cy - 3.0, bar0 + (bar1 - bar0) * t.max(0.03), cy + 3.0, 3.0, col);
+            // an instrument's scale: segments lit up to the reading
+            let n = 16;
+            let gap = 2.0;
+            let sw = (bar1 - bar0 - gap * (n - 1) as f32) / n as f32;
+            for i in 0..n {
+                let x = bar0 + i as f32 * (sw + gap);
+                let lit = t > 0.004 && (i as f32 + 0.5) / n as f32 <= t.max(0.5 / n as f32);
+                self.c.rrect(x, cy - 3.5, x + sw, cy + 3.5, 1.5, if lit { col } else { ink.track });
             }
             self.c.rich(self.f, w - PAD, base, &[part(value, Style::SemiBold, 12.5, col)], Align::Right);
             y += LINE_H;

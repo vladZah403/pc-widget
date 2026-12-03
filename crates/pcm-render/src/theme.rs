@@ -4,17 +4,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub type Rgb = (u8, u8, u8);
 
-pub const CARD: Rgb = (28, 33, 43);
-pub const BORDER: Rgb = (44, 51, 64);
-pub const TRACK: Rgb = (40, 46, 58);
-pub const HIST_TRACK: Rgb = (34, 40, 51);
-pub const TEXT: Rgb = (232, 234, 239);
-pub const DIM: Rgb = (139, 147, 163);
-pub const FAINT: Rgb = (88, 96, 112);
-pub const CLOSE_HOVER: Rgb = (232, 68, 90);
+// "Приборная панель" (2.1): an instrument's face on slate, bezel borders
+pub const CARD: Rgb = (18, 25, 34);
+pub const BORDER: Rgb = (36, 49, 66);
+pub const TRACK: Rgb = (29, 39, 52);
+pub const HIST_TRACK: Rgb = (24, 32, 43);
+pub const TEXT: Rgb = (231, 236, 243);
+pub const DIM: Rgb = (139, 152, 171);
+pub const FAINT: Rgb = (86, 99, 118);
+pub const CLOSE_HOVER: Rgb = (239, 90, 90);
 /// A row under the mouse that a click opens (between CARD and TRACK).
-pub const ROW_HOVER: Rgb = (35, 41, 53);
-pub const PROCS_BG: Rgb = (34, 40, 52);
+pub const ROW_HOVER: Rgb = (25, 34, 45);
+pub const PROCS_BG: Rgb = (24, 32, 43);
 
 /// The PC Monitor window's light look ("Светлая тема"): the pictures it
 /// shows (hardware cards, history charts, session reports) are drawn in
@@ -57,15 +58,15 @@ pub const DARK_INK: Ink = Ink {
 };
 
 pub const LIGHT_INK: Ink = Ink {
-    card: (255, 255, 255),
-    border: (220, 224, 232),
-    track: (228, 232, 238),
-    hist_track: (248, 249, 251),
-    text: (24, 28, 36),
-    dim: (94, 102, 118),
-    faint: (146, 153, 167),
-    close_hover: (214, 52, 74),
-    row_hover: (242, 244, 248),
+    card: (246, 247, 249),
+    border: (199, 207, 216),
+    track: (226, 231, 236),
+    hist_track: (238, 241, 244),
+    text: (24, 33, 44),
+    dim: (88, 101, 119),
+    faint: (139, 150, 165),
+    close_hover: (200, 50, 62),
+    row_hover: (233, 237, 241),
 };
 
 pub fn ink() -> Ink {
