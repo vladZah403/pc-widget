@@ -821,24 +821,7 @@ fn head(p: &Painter, r: Rect, glyph: &str, title: &str, sub: &str) {
 
 /// A ring: the track, the value's arc from the top, the number inside.
 fn ring(p: &Painter, c: Pos2, rad: f32, t: Option<f32>, color: Color32, big: &str, unit: &str) {
-    p.circle_stroke(c, rad, Stroke::new(8.0, pal().grid));
-    if let Some(t) = t.map(|t| t.clamp(0.0, 1.0)).filter(|t| *t > 0.003) {
-        let steps = ((t * 120.0).ceil() as usize).max(2);
-        let pts: Vec<Pos2> = (0..=steps)
-            .map(|i| {
-                let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * t * i as f32 / steps as f32;
-                pos2(c.x + rad * a.cos(), c.y + rad * a.sin())
-            })
-            .collect();
-        p.add(Shape::line(pts, Stroke::new(8.0, color)));
-    }
-    let g = p.layout_no_wrap(big.to_string(), crate::dash_home::num_font(30.0), color);
-    let u = p.layout_no_wrap(unit.to_string(), text_font(12.0), pal().dim);
-    let w = g.size().x + u.size().x + 2.0;
-    let x = c.x - w / 2.0;
-    let gh = g.size().y;
-    p.galley(pos2(x, c.y - gh / 2.0), g, color);
-    p.text(pos2(x + w, c.y + gh / 2.0 - 7.0), Align2::RIGHT_BOTTOM, unit, text_font(12.0), pal().dim);
+    crate::dash_kit::dial(p, c, rad - 4.0, t, color, big, unit, 30.0);
 }
 
 /// "label ........ value" from x0 to x1.

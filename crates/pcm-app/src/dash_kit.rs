@@ -108,6 +108,56 @@ pub fn button_at(ui: &mut Ui, r: Rect, text: &str, accent: bool, danger: bool, i
     resp.clicked()
 }
 
+/// A small instrument dial (the Hardware page's cards, the health score):
+/// a 240° track with ticks every 10%, lit in `color` up to `t`, and the
+/// reading in it with its unit.
+#[allow(clippy::too_many_arguments)]
+pub fn dial(
+    p: &Painter,
+    c: Pos2,
+    rad: f32,
+    t: Option<f32>,
+    color: Color32,
+    big: &str,
+    unit: &str,
+    size: f32,
+) {
+    use crate::dash_home::num_font;
+    let frac = t.unwrap_or(0.0).clamp(0.0, 1.0);
+    let at = |deg: f32, rr: f32| {
+        let a = deg.to_radians();
+        pos2(c.x + rr * a.sin(), c.y - rr * a.cos())
+    };
+    let w = (rad * 0.16).clamp(6.0, 10.0);
+    for i in 0..=10 {
+        let deg = -120.0 + i as f32 * 24.0;
+        let lit = t.is_some() && i as f32 * 0.1 <= frac + 1e-4;
+        let col = if lit { color } else { pal().border };
+        p.line_segment([at(deg, rad + w / 2.0 + 4.0), at(deg, rad + w / 2.0 + 9.0)], Stroke::new(1.5, col));
+    }
+    let arc = |from: f32, to: f32, col: Color32| {
+        let steps = (((to - from).abs() / 3.0).ceil() as usize).max(2);
+        let pts: Vec<Pos2> =
+            (0..=steps).map(|k| at(from + (to - from) * k as f32 / steps as f32, rad)).collect();
+        p.add(egui::Shape::line(pts, Stroke::new(w, col)));
+        p.circle_filled(at(from, rad), w / 2.0, col);
+        p.circle_filled(at(to, rad), w / 2.0, col);
+    };
+    arc(-120.0, 120.0, pal().card_hi);
+    if t.is_some() && frac > 0.004 {
+        arc(-120.0, -120.0 + 240.0 * frac, color);
+    }
+    let g = p.layout_no_wrap(big.to_string(), num_font(size), color);
+    let u = p.layout_no_wrap(unit.to_string(), num_font((size * 0.38).max(11.0)), pal().dim);
+    let gw = g.size().x;
+    let gh = g.size().y;
+    let x = c.x - (gw + 2.0 + u.size().x) / 2.0;
+    let top = c.y - gh * 0.55;
+    let uh = u.size().y;
+    p.galley(pos2(x, top), g, color);
+    p.galley(pos2(x + gw + 2.0, top + gh * 0.80 - uh), u, pal().dim);
+}
+
 /// An on/off switch that slides (`r` about 38 × 22).
 pub fn switch(ui: &Ui, p: &Painter, r: Rect, on: bool, id: impl std::hash::Hash + std::fmt::Debug) {
     let t = ui.ctx().animate_bool_with_time(ui.scope_id().with(id), on, 0.12);
@@ -291,10 +341,15 @@ pub fn fill_under(p: &Painter, pts: &[Pos2], bottom: f32, color: Color32) {
 
 /// A thin bar: the track and the filled part (0..1).
 pub fn bar(p: &Painter, r: Rect, t: f32, color: Color32) {
-    p.rect_filled(r, r.height() / 2.0, pal().grid);
-    if t > 0.0 {
-        let w = (r.width() * t.clamp(0.0, 1.0)).max(r.height());
-        p.rect_filled(Rect::from_min_size(r.min, vec2(w, r.height())), r.height() / 2.0, color);
+    // an instrument's scale: segments about 6 px wide, lit up to `t`
+    let gap = 2.0;
+    let n = ((r.width() + gap) / 8.0).floor().clamp(4.0, 60.0) as usize;
+    let sw = (r.width() - gap * (n - 1) as f32) / n as f32;
+    let t = t.clamp(0.0, 1.0);
+    for i in 0..n {
+        let seg = Rect::from_min_size(pos2(r.left() + i as f32 * (sw + gap), r.top()), vec2(sw, r.height()));
+        let lit = t > 0.0 && (i as f32 + 0.5) / n as f32 <= t.max(0.5 / n as f32);
+        p.rect_filled(seg, 1.5, if lit { color } else { pal().grid });
     }
 }
 

@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use eframe::egui;
-use egui::{Align2, Color32, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
+use egui::{Align2, Color32, Rect, Sense, Ui, pos2, vec2};
 use pcm_core::health::{self, Level, Trouble};
 use pcm_render::format::{dec, fmt_disk, tr, trf};
 use pcm_render::widget::Data;
@@ -451,25 +451,10 @@ pub fn card(ui: &mut Ui, w: f32, d: &Data) {
         pos2(r.center().x, r.top() + 72.0 + 58.0)
     };
     let rad = if wide { 64.0 } else { 46.0 };
-    p.circle_stroke(c, rad, Stroke::new(10.0, pal().grid));
     let t = score as f32 / 100.0;
-    let steps = ((t * 120.0).ceil() as usize).max(2);
-    let pts: Vec<_> = (0..=steps)
-        .map(|i| {
-            let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * t * i as f32 / steps as f32;
-            pos2(c.x + rad * a.cos(), c.y + rad * a.sin())
-        })
-        .collect();
-    p.add(Shape::line(pts, Stroke::new(10.0, col)));
+    crate::dash_kit::dial(&p, c, rad, Some(t), col, &score.to_string(), "", if wide { 44.0 } else { 32.0 });
     p.text(
-        c - vec2(0.0, 6.0),
-        Align2::CENTER_CENTER,
-        score.to_string(),
-        crate::dash_home::num_font(if wide { 40.0 } else { 30.0 }),
-        col,
-    );
-    p.text(
-        c + vec2(0.0, if wide { 22.0 } else { 16.0 }),
+        c + vec2(0.0, if wide { 28.0 } else { 20.0 }),
         Align2::CENTER_CENTER,
         "/ 100",
         text_font(12.0),
