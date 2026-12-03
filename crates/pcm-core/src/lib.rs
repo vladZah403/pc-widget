@@ -6,6 +6,7 @@ pub mod battery_report;
 pub mod config;
 pub mod frames;
 pub mod gpu_engines;
+pub mod health;
 pub mod history;
 pub mod lag;
 pub mod merge;

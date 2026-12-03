@@ -736,6 +736,8 @@ pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>, stop_at: f32) {
         let w = ui.available_width();
         let cols = if w >= 980.0 { 2 } else { 1 };
         let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
+        crate::dash_health::card(ui, w, d);
+        ui.add_space(GAP);
         let hs = heights(d);
         let painters: [fn(&Painter, Rect, &Data, &Scale); 7] =
             [cpu, gpu, memory, drives, network, power, system];

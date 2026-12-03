@@ -663,3 +663,33 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 память	memory	пам'ять	Speicher
 перегрев	heat	перегрів	Hitze
 процессор на пределе	the processor at its limit	процесор на межі	Prozessor am Limit
+{drive} · износ {v}%	{drive} · {v}% worn	{drive} · знос {v}%	{drive} · {v} % verschlissen
+{n} дн. назад	{n} days ago	{n} дн. тому	vor {n} Tagen
+Батарея стареет: не держи её всё время на 100% и в жаре	The battery is ageing: don't keep it at 100% all the time or in the heat	Батарея старіє: не тримай її весь час на 100% і в спеці	Der Akku altert: halte ihn nicht ständig auf 100 % oder in der Hitze
+Для игр мало: комфортно от 16 ГБ	Little for games: 16 GB is comfortable	Для ігор мало: комфортно від 16 ГБ	Wenig für Spiele: ab 16 GB ist es angenehm
+Здоровье ПК	PC health	Здоров'я ПК	PC-Gesundheit
+Место на {d}	Space on {d}	Місце на {d}	Platz auf {d}
+Нормально	Fine	Нормально	In Ordnung
+Освободи место: ниже есть «Что занимает диск»	Free some space: "What fills drive" is below	Звільни місце: нижче є «Що займає диск»	Schaffe Platz: „Was das Laufwerk füllt“ steht weiter unten
+Отлично	Great	Чудово	Sehr gut
+Охлаждение	Cooling	Охолодження	Kühlung
+Перезагрузи ПК: обновления и драйверы ждут этого	Restart the PC: updates and drivers wait for it	Перезавантаж ПК: оновлення й драйвери чекають цього	Starte den PC neu: Updates und Treiber warten darauf
+Перезагрузка	Restart	Перезавантаження	Neustart
+Подробности — в «Истории» → «События Windows»	Details: History → Windows events	Подробиці — в «Історії» → «Події Windows»	Details: Verlauf → Windows-Ereignisse
+Пора подумать о замене батареи	Time to think about a new battery	Час подумати про заміну батареї	Zeit, über einen neuen Akku nachzudenken
+Почисти систему охлаждения от пыли; ноутбук ставь на твёрдую поверхность	Clean the dust out of the cooling; keep a laptop on a hard surface	Почисть систему охолодження від пилу; ноутбук став на тверду поверхню	Entstaube die Kühlung; stell den Laptop auf eine harte Fläche
+Сбои Windows за 30 дней	Windows trouble in 30 days	Збої Windows за 30 днів	Windows-Probleme in 30 Tagen
+Сделай копию важных файлов	Back up your important files	Зроби копію важливих файлів	Sichere deine wichtigen Dateien
+Скопируй важное и замени диск	Copy what matters and replace the drive	Скопіюй важливе й заміни диск	Sichere das Wichtige und ersetze das Laufwerk
+Стоит заняться	Needs attention	Варто зайнятися	Braucht Aufmerksamkeit
+Что стоит проверить, по датчикам и журналу Windows	What to look at, from the sensors and Windows' log	Що варто перевірити, за датчиками й журналом Windows	Was zu prüfen ist, laut Sensoren und Windows-Protokoll
+аппаратных ошибок: {n}	hardware errors: {n}	апаратних помилок: {n}	Hardwarefehler: {n}
+внезапных выключений: {n}	sudden shutdowns: {n}	раптових вимкнень: {n}	plötzliche Abschaltungen: {n}
+вылетов программ: {n}	program crashes: {n}	вильотів програм: {n}	Programmabstürze: {n}
+до {t}°C	up to {t}°C	до {t}°C	bis {t} °C
+не было	none	не було	keine
+сбоев видеодрайвера: {n}	graphics driver resets: {n}	збоїв відеодрайвера: {n}	Grafiktreiber-Resets: {n}
+свободно {v} ({p}%)	{v} free ({p}%)	вільно {v} ({p}%)	{v} frei ({p} %)
+сегодня	today	сьогодні	heute
+синих экранов: {n}	blue screens: {n}	синіх екранів: {n}	Bluescreens: {n}
+смотрю журнал…	reading the log…	дивлюся журнал…	lese das Protokoll…
