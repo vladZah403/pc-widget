@@ -193,7 +193,7 @@ pub fn card(ui: &mut Ui, w: f32) {
         for (i, (name, value, unit)) in cells.iter().enumerate() {
             let x = x0 + i as f32 * cw;
             p.text(pos2(x, y), Align2::LEFT_TOP, name, text_font(12.0), pal().dim);
-            let g = p.layout_no_wrap(value.clone(), bold(26.0), pal().text);
+            let g = p.layout_no_wrap(value.clone(), crate::dash_home::num_font(30.0), pal().text);
             let vw = g.size().x;
             p.galley(pos2(x, y + 16.0), g, pal().text);
             p.text(pos2(x + vw + 6.0, y + 44.0), Align2::LEFT_BOTTOM, unit, text_font(12.0), pal().dim);

@@ -832,7 +832,7 @@ fn ring(p: &Painter, c: Pos2, rad: f32, t: Option<f32>, color: Color32, big: &st
             .collect();
         p.add(Shape::line(pts, Stroke::new(8.0, color)));
     }
-    let g = p.layout_no_wrap(big.to_string(), bold(26.0), color);
+    let g = p.layout_no_wrap(big.to_string(), crate::dash_home::num_font(30.0), color);
     let u = p.layout_no_wrap(unit.to_string(), text_font(12.0), pal().dim);
     let w = g.size().x + u.size().x + 2.0;
     let x = c.x - w / 2.0;

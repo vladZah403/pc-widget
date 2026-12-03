@@ -791,7 +791,13 @@ impl ReportPage {
                     text_font(12.0),
                     pal().dim,
                 );
-                let vr = p.text(t.left_top() + vec2(15.0, 32.0), Align2::LEFT_TOP, value, bold(26.0), *col);
+                let vr = p.text(
+                    t.left_top() + vec2(15.0, 32.0),
+                    Align2::LEFT_TOP,
+                    value,
+                    crate::dash_home::num_font(28.0),
+                    *col,
+                );
                 if !unit.is_empty() {
                     p.text(
                         pos2(vr.right() + 6.0, vr.bottom() - 6.0),

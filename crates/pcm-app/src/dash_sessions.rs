@@ -281,7 +281,7 @@ fn session_row(p: &Painter, r: Rect, info: &SessionInfo, game_icon: Option<egui:
         pos2(nx, r.center().y),
         Align2::LEFT_CENTER,
         format!("{:.0}", s.avg_fps),
-        bold(20.0),
+        crate::dash_home::num_font(22.0),
         pal().text,
     );
     p.text(pos2(v.right() + 5.0, r.center().y + 2.0), Align2::LEFT_CENTER, "FPS", text_font(12.0), pal().dim);

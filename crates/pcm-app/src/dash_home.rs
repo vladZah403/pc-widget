@@ -48,40 +48,43 @@ pub struct Pal {
     pub gpu_line: Color32,
 }
 
+/// "Приборная панель" (2.1): an instrument cluster's faces on a slate
+/// ground, bezels instead of shadows, a teal needle colour; light: the same
+/// instruments printed on pale grey.
 pub const DARK: Pal = Pal {
-    bg: Color32::from_rgb(20, 23, 30),
-    chrome: Color32::from_rgb(17, 19, 25),
-    card: Color32::from_rgb(26, 30, 39),
-    card_hi: Color32::from_rgb(36, 42, 54),
-    border: Color32::from_rgb(40, 46, 58),
-    text: Color32::from_rgb(232, 234, 239),
-    dim: Color32::from_rgb(139, 147, 163),
-    faint: Color32::from_rgb(88, 96, 112),
-    grid: Color32::from_rgb(34, 39, 50),
-    accent: Color32::from_rgb(92, 156, 246),
-    good: Color32::from_rgb(72, 199, 142),
-    warn: Color32::from_rgb(240, 177, 64),
-    hot: Color32::from_rgb(232, 68, 90),
-    cpu_line: Color32::from_rgb(92, 156, 246),
-    gpu_line: Color32::from_rgb(178, 148, 250),
+    bg: Color32::from_rgb(13, 18, 24),
+    chrome: Color32::from_rgb(13, 18, 24),
+    card: Color32::from_rgb(18, 25, 34),
+    card_hi: Color32::from_rgb(25, 34, 45),
+    border: Color32::from_rgb(36, 49, 66),
+    text: Color32::from_rgb(231, 236, 243),
+    dim: Color32::from_rgb(139, 152, 171),
+    faint: Color32::from_rgb(86, 99, 118),
+    grid: Color32::from_rgb(29, 39, 52),
+    accent: Color32::from_rgb(63, 208, 201),
+    good: Color32::from_rgb(63, 208, 160),
+    warn: Color32::from_rgb(242, 169, 59),
+    hot: Color32::from_rgb(239, 90, 90),
+    cpu_line: Color32::from_rgb(63, 208, 201),
+    gpu_line: Color32::from_rgb(159, 140, 255),
 };
 
 pub const LIGHT: Pal = Pal {
-    bg: Color32::from_rgb(240, 242, 246),
-    chrome: Color32::from_rgb(250, 251, 253),
-    card: Color32::from_rgb(255, 255, 255),
-    card_hi: Color32::from_rgb(231, 235, 242),
-    border: Color32::from_rgb(220, 224, 232),
-    text: Color32::from_rgb(24, 28, 36),
-    dim: Color32::from_rgb(94, 102, 118),
-    faint: Color32::from_rgb(146, 153, 167),
-    grid: Color32::from_rgb(232, 235, 240),
-    accent: Color32::from_rgb(37, 110, 214),
-    good: Color32::from_rgb(22, 150, 96),
-    warn: Color32::from_rgb(190, 120, 16),
-    hot: Color32::from_rgb(214, 52, 74),
-    cpu_line: Color32::from_rgb(37, 110, 214),
-    gpu_line: Color32::from_rgb(132, 88, 222),
+    bg: Color32::from_rgb(228, 232, 236),
+    chrome: Color32::from_rgb(228, 232, 236),
+    card: Color32::from_rgb(246, 247, 249),
+    card_hi: Color32::from_rgb(233, 237, 241),
+    border: Color32::from_rgb(199, 207, 216),
+    text: Color32::from_rgb(24, 33, 44),
+    dim: Color32::from_rgb(88, 101, 119),
+    faint: Color32::from_rgb(139, 150, 165),
+    grid: Color32::from_rgb(222, 227, 233),
+    accent: Color32::from_rgb(15, 138, 130),
+    good: Color32::from_rgb(20, 140, 100),
+    warn: Color32::from_rgb(194, 120, 10),
+    hot: Color32::from_rgb(200, 50, 62),
+    cpu_line: Color32::from_rgb(15, 138, 130),
+    gpu_line: Color32::from_rgb(106, 85, 216),
 };
 
 /// The colours in use: light when "Светлая тема" is on.
@@ -92,9 +95,11 @@ pub fn pal() -> &'static Pal {
 const GAP: f32 = 16.0;
 /// Heights of the page's rows ("Главная" and its line, the four cards, the bottom three).
 const HEADER_H: f32 = 50.0;
-const CARDS_H: f32 = 170.0;
+/// The instrument cluster's height (the dials).
+const CARDS_H: f32 = 214.0;
 const BOTTOM_H: f32 = 228.0;
-const R: f32 = 12.0;
+/// A face's corner (bezels, not soft cards).
+const R: f32 = 10.0;
 /// Seconds of load kept in memory for "1 мин" and "5 мин".
 const RING: usize = 300;
 const RANGES: [(&str, i64); 4] = [("1 мин", 60), ("5 мин", 300), ("1 ч", 3600), ("24 ч", 86400)];
@@ -127,6 +132,12 @@ pub fn text_font(size: f32) -> FontId {
 
 pub fn bold(size: f32) -> FontId {
     FontId::new(size, FontFamily::Name("semibold".into()))
+}
+
+/// The instruments' numerals: Bahnschrift (DIN, in every Windows 10 and
+/// 11), Segoe UI where it is missing.
+pub fn num_font(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("num".into()))
 }
 
 pub fn icon_font(size: f32) -> FontId {
@@ -467,7 +478,7 @@ impl HomeTab {
                 if wide {
                     // the chart takes what the window has left: no scrolling on a laptop
                     let rest = view_h - HEADER_H - 14.0 - CARDS_H - 2.0 * GAP - BOTTOM_H - 16.0;
-                    let (r, _) = ui.allocate_exact_size(vec2(w, rest.clamp(280.0, 420.0)), Sense::hover());
+                    let (r, _) = ui.allocate_exact_size(vec2(w, rest.clamp(226.0, 420.0)), Sense::hover());
                     let temps_w = 380.0;
                     let mut x = r.left();
                     for k in middle.iter().copied() {
@@ -697,15 +708,13 @@ impl HomeTab {
         cards.push((
             "cpu",
             Card {
-                icon: icon::CPU,
                 title: tr("Процессор"),
                 sub,
                 value: format!("{:.0}", d.cpu),
                 unit: "%".into(),
                 color: rgb(sc.at(d.cpu / 100.0)),
                 line,
-                spark: self.column(0, 60),
-                spark_max: 100.0,
+                frac: Some(d.cpu / 100.0),
             },
         ));
 
@@ -733,15 +742,13 @@ impl HomeTab {
         cards.push((
             "gpu",
             Card {
-                icon: icon::GPU,
                 title: tr("Видеокарта"),
                 sub,
                 value: d.gpu_load.map_or("—".into(), |l| format!("{l:.0}")),
                 unit: if d.gpu_load.is_some() { "%".into() } else { String::new() },
                 color: rgb(sc.at(g / 100.0)),
                 line,
-                spark: self.column(1, 60),
-                spark_max: 100.0,
+                frac: d.gpu_load.map(|l| l / 100.0),
             },
         ));
 
@@ -774,15 +781,13 @@ impl HomeTab {
         cards.push((
             "ram",
             Card {
-                icon: icon::RAM,
                 title: tr("Память"),
                 sub,
                 value: format!("{:.0}", d.ram_pct),
                 unit: "%".into(),
                 color: rgb(sc.at(d.ram_pct / 100.0)),
                 line,
-                spark: self.column(2, 60),
-                spark_max: 100.0,
+                frac: Some(d.ram_pct / 100.0),
             },
         ));
 
@@ -801,21 +806,16 @@ impl HomeTab {
                 }
                 line.push((t, rgb(sc.at(x.wear as f32 / 100.0))));
             }
-            let io = self.column(3, 60);
-            // a little headroom, and a floor so an idle disk stays low
-            let io_max = io.iter().copied().fold(10.0 * 1024.0 * 1024.0, f32::max) * 1.25;
             cards.push((
                 "disk",
                 Card {
-                    icon: icon::DISK,
                     title: trf("Диск {d}", &[("d", letter.clone())]),
                     sub,
                     value: format!("{pct:.0}"),
                     unit: tr("% занято"),
                     color: rgb(sc.at(pct / 100.0)),
                     line,
-                    spark: io,
-                    spark_max: io_max,
+                    frac: Some(pct / 100.0),
                 },
             ));
         }
@@ -829,46 +829,110 @@ impl HomeTab {
         if cards.is_empty() {
             return edits;
         }
-        let cols = if w >= 880.0 { cards.len().min(4) } else { cards.len().min(2) };
-        let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
+        // the instrument cluster: the dials (processor, graphics card) on the
+        // outside, the bars (memory, drive) stacked between them, all on one face
         let keys: Vec<&'static str> = cards.iter().map(|(k, _)| *k).collect();
-        let rows: Vec<&[(&'static str, Card)]> = cards.chunks(cols).collect();
-        for (n, row) in rows.iter().enumerate() {
+        let is_dial = |k: &str| k == "cpu" || k == "gpu";
+        let dials: Vec<usize> = (0..cards.len()).filter(|&i| is_dial(cards[i].0)).collect();
+        let bars: Vec<usize> = (0..cards.len()).filter(|&i| !is_dial(cards[i].0)).collect();
+        let mut cells: Vec<(usize, Rect)> = Vec::new();
+        let divider = |p: &Painter, x: f32, r: Rect| {
+            p.vline(x, (r.top() + 24.0)..=(r.bottom() - 24.0), Stroke::new(1.0, pal().border));
+        };
+        if w >= 880.0 {
             let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
-            for (i, (k, c)) in row.iter().enumerate() {
-                let cr = Rect::from_min_size(pos2(r.left() + i as f32 * (cw + GAP), r.top()), vec2(cw, h));
-                c.paint(ui.painter(), cr);
-                if self.editing {
-                    edits.extend(edit_controls(ui, cr, k, &keys));
-                    continue;
+            let p = ui.painter().clone();
+            panel(&p, r);
+            let dial_w =
+                if bars.is_empty() { w / dials.len().max(1) as f32 } else { (w * 0.27).clamp(240.0, 330.0) };
+            let mid_w = w - dial_w * dials.len() as f32;
+            let mut x = r.left();
+            if let Some(&i) = dials.first() {
+                cells.push((i, Rect::from_min_size(pos2(x, r.top()), vec2(dial_w, h))));
+                x += dial_w;
+            }
+            if !bars.is_empty() {
+                if x > r.left() {
+                    divider(&p, x, r);
                 }
-                // a click shows this card's reading on the big chart
-                let focus = match *k {
-                    "ram" => Focus::Memory,
-                    "disk" => Focus::Disk,
-                    _ => Focus::Load,
-                };
-                let resp = ui.interact(cr, ui.scope_id().with(("card-focus", *k)), Sense::click());
-                if resp.hovered() {
-                    ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                let bh = (h - 20.0) / bars.len() as f32;
+                for (j, &i) in bars.iter().enumerate() {
+                    cells.push((
+                        i,
+                        Rect::from_min_size(pos2(x, r.top() + 10.0 + j as f32 * bh), vec2(mid_w, bh)),
+                    ));
                 }
-                // the default (the load) stays as it was; another pick is outlined
-                if self.focus == focus && focus != Focus::Load {
-                    ui.painter().rect_stroke(
-                        cr,
-                        12.0,
-                        Stroke::new(1.5, alpha(pal().accent, 170)),
-                        StrokeKind::Inside,
-                    );
-                } else if resp.hovered() {
-                    ui.painter().rect_stroke(cr, 12.0, Stroke::new(1.0, pal().border), StrokeKind::Inside);
-                }
-                if resp.on_hover_text(tr("Показать на графике")).clicked() {
-                    self.picked.set(Some(focus));
+                x += mid_w;
+            }
+            if let Some(&i) = dials.get(1) {
+                divider(&p, x, r);
+                cells.push((i, Rect::from_min_size(pos2(x, r.top()), vec2(dial_w, h))));
+            }
+        } else {
+            // narrow: the dials side by side, then the bars on a face of their own
+            if !dials.is_empty() {
+                let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+                let p = ui.painter().clone();
+                panel(&p, r);
+                let dw = w / dials.len() as f32;
+                for (j, &i) in dials.iter().enumerate() {
+                    if j > 0 {
+                        divider(&p, r.left() + dw * j as f32, r);
+                    }
+                    cells
+                        .push((i, Rect::from_min_size(pos2(r.left() + dw * j as f32, r.top()), vec2(dw, h))));
                 }
             }
-            if n + 1 < rows.len() {
-                ui.add_space(GAP);
+            if !bars.is_empty() {
+                if !dials.is_empty() {
+                    ui.add_space(GAP);
+                }
+                let bh = 104.0;
+                let (r, _) = ui.allocate_exact_size(vec2(w, bh * bars.len() as f32 + 12.0), Sense::hover());
+                panel(ui.painter(), r);
+                for (j, &i) in bars.iter().enumerate() {
+                    cells.push((
+                        i,
+                        Rect::from_min_size(pos2(r.left(), r.top() + 6.0 + j as f32 * bh), vec2(w, bh)),
+                    ));
+                }
+            }
+        }
+        for (i, cr) in cells {
+            let (k, c) = &cards[i];
+            if is_dial(k) {
+                c.paint_dial(ui.painter(), cr, sc);
+            } else {
+                c.paint_bar(ui.painter(), cr, sc);
+            }
+            if self.editing {
+                edits.extend(edit_controls(ui, cr.shrink(6.0), k, &keys));
+                continue;
+            }
+            // a click shows this reading on the big chart
+            let focus = match *k {
+                "ram" => Focus::Memory,
+                "disk" => Focus::Disk,
+                _ => Focus::Load,
+            };
+            let resp = ui.interact(cr, ui.scope_id().with(("card-focus", *k)), Sense::click());
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
+            // the default (the load) stays as it was; another pick is outlined
+            let hl = cr.shrink(4.0);
+            if self.focus == focus && focus != Focus::Load {
+                ui.painter().rect_stroke(
+                    hl,
+                    8.0,
+                    Stroke::new(1.5, alpha(pal().accent, 170)),
+                    StrokeKind::Inside,
+                );
+            } else if resp.hovered() {
+                ui.painter().rect_filled(hl, 8.0, alpha(pal().card_hi, 70));
+            }
+            if resp.on_hover_text(tr("Показать на графике")).clicked() {
+                self.picked.set(Some(focus));
             }
         }
         edits
@@ -1101,66 +1165,77 @@ impl HomeTab {
         }
         let left = r.left() + 18.0;
         let right = r.right() - 18.0;
-        let mut y = r.top() + 60.0;
+        let y = r.top() + 60.0;
         if rows.is_empty() {
             let hint = d.sensor_hint.clone().unwrap_or_else(|| tr("Датчики температуры не отвечают"));
             let g = p.layout(hint, text_font(13.0), pal().dim, right - left);
             p.galley(pos2(left, y), g, pal().dim);
         }
-        let row_h = if rows.len() > 4 { 38.0 } else { 44.0 };
         let deg = |t: f32| {
             let v = if self.fahrenheit { t * 9.0 / 5.0 + 32.0 } else { t };
             format!("{v:.0}°")
         };
-        for (i, (name, t, approx, st)) in rows.iter().take(6).enumerate() {
+        // a thermometer each: the tube filled to the reading (20–100 °C), a
+        // mark at the highest since PC Monitor started, the reading under it
+        let fans_h = if d.fans.is_empty() { 0.0 } else { 62.0 };
+        let shown: Vec<_> = rows.iter().take(6).collect();
+        let n = shown.len().max(1) as f32;
+        let col_w = (right - left) / n;
+        let tube_top = r.top() + 60.0;
+        let tube_bottom = (r.bottom() - fans_h - 60.0).max(tube_top + 40.0);
+        let frac_of = |t: f32| ((t - 20.0) / 80.0).clamp(0.0, 1.0);
+        for (i, (name, t, approx, st)) in shown.iter().enumerate() {
+            let cx = left + col_w * (i as f32 + 0.5);
             let col = rgb(sc.heat(*t));
-            p.text(
-                pos2(left, y),
-                Align2::LEFT_TOP,
-                fit(&p, name, &text_font(13.0), right - left - 70.0),
-                text_font(13.0),
-                pal().text,
+            let tube = Rect::from_min_max(pos2(cx - 8.0, tube_top), pos2(cx + 8.0, tube_bottom));
+            p.rect_filled(tube, 8.0, pal().card_hi);
+            p.rect_stroke(tube, 8.0, Stroke::new(1.0, pal().border), StrokeKind::Inside);
+            let fill_top = tube.bottom() - (tube.height() - 4.0) * frac_of(*t).max(0.06);
+            let fill = Rect::from_min_max(
+                pos2(tube.left() + 2.0, fill_top),
+                pos2(tube.right() - 2.0, tube.bottom() - 2.0),
             );
-            let v = if self.fahrenheit { t * 9.0 / 5.0 + 32.0 } else { *t };
-            let unit = if self.fahrenheit { "°F" } else { "°C" };
-            let now = p.text(
-                pos2(right, y),
-                Align2::RIGHT_TOP,
-                format!("{}{v:.0}{unit}", if *approx { "≈" } else { "" }),
-                bold(13.5),
-                col,
-            );
-            let track = Rect::from_min_size(pos2(left, y + 22.0), vec2(right - left, 5.0));
-            p.rect_filled(track, 3.0, pal().grid);
-            let x_of = |t: f32| track.left() + track.width() * ((t - 20.0) / 80.0).clamp(0.0, 1.0);
-            // since the start: the range a lighter band, the highest a tick (HWiNFO's min / max)
-            if let Some([lo, _, hi]) = st {
-                let band = Rect::from_min_max(pos2(x_of(*lo), track.top()), pos2(x_of(*hi), track.bottom()));
-                p.rect_filled(band, 3.0, alpha(rgb(sc.heat(*hi)), 70));
-                p.vline(
-                    x_of(*hi),
-                    (track.top() - 3.0)..=(track.bottom() + 3.0),
-                    Stroke::new(2.0, rgb(sc.heat(*hi))),
-                );
-                p.text(
-                    pos2(now.left() - 10.0, y + 1.0),
-                    Align2::RIGHT_TOP,
-                    format!("↑{}", deg(*hi)),
-                    text_font(12.0),
-                    pal().dim,
+            // the liquid: from the scale's cool end at the bottom to the reading's colour
+            let cool = rgb(sc.heat(30.0));
+            let mut mesh = Mesh::default();
+            mesh.colored_vertex(fill.left_top(), col);
+            mesh.colored_vertex(fill.right_top(), col);
+            mesh.colored_vertex(fill.left_bottom(), cool);
+            mesh.colored_vertex(fill.right_bottom(), cool);
+            mesh.add_triangle(0, 1, 2);
+            mesh.add_triangle(1, 3, 2);
+            p.add(Shape::mesh(mesh));
+            p.circle_filled(pos2(cx, fill.top() + 1.0), 6.0, col);
+            p.circle_filled(pos2(cx, fill.bottom() - 2.0), 6.0, cool);
+            if let Some([_, _, hi]) = st {
+                let y = tube.bottom() - (tube.height() - 4.0) * frac_of(*hi);
+                p.hline(
+                    (tube.left() - 4.0)..=(tube.right() + 4.0),
+                    y,
+                    Stroke::new(2.0, alpha(pal().text, 150)),
                 );
             }
-            let frac = ((t - 20.0) / 80.0).clamp(0.04, 1.0);
-            p.rect_filled(Rect::from_min_size(track.min, vec2(track.width() * frac, 5.0)), 3.0, col);
-            if let Some([lo, avg, hi]) = st {
-                let row = Rect::from_min_max(pos2(left, y - 4.0), pos2(right, y + row_h - 8.0));
-                let tip = trf(
+            let v = format!("{}{}", if *approx { "≈" } else { "" }, deg(*t));
+            p.text(pos2(cx, tube_bottom + 8.0), Align2::CENTER_TOP, v, num_font(22.0), col);
+            p.text(
+                pos2(cx, tube_bottom + 36.0),
+                Align2::CENTER_TOP,
+                fit(&p, name, &text_font(12.0), col_w - 6.0),
+                text_font(12.0),
+                pal().dim,
+            );
+            let hit = Rect::from_min_max(
+                pos2(cx - col_w / 2.0, tube_top),
+                pos2(cx + col_w / 2.0, tube_bottom + 52.0),
+            );
+            let tip = match st {
+                Some([lo, avg, hi]) => trf(
                     "С запуска PC Monitor: мин {lo} · среднее {avg} · макс {hi}",
                     &[("lo", deg(*lo)), ("avg", deg(*avg)), ("hi", deg(*hi))],
-                );
-                ui.interact(row, ui.scope_id().with(("temp-row", i)), Sense::hover()).on_hover_text(tip);
-            }
-            y += row_h;
+                ),
+                None => name.clone(),
+            };
+            ui.interact(hit, ui.scope_id().with(("temp-row", i)), Sense::hover()).on_hover_text(tip);
         }
         // fans, two to a row
         let fans: Vec<(String, f32)> = d
@@ -1235,7 +1310,7 @@ impl HomeTab {
             run(
                 &p,
                 pos2(x, r.top() + 70.0),
-                &[(v.clone(), bold(21.0), *col), (unit.clone(), text_font(12.5), pal().dim)],
+                &[(v.clone(), num_font(24.0), *col), (unit.clone(), text_font(12.5), pal().dim)],
             );
         }
         let g = Rect::from_min_max(pos2(left, r.top() + 116.0), pos2(r.right() - 18.0, r.bottom() - 18.0));
@@ -1440,10 +1515,10 @@ impl HomeTab {
         label(left + 96.0, "1% low");
         label(left + 170.0, "0.1% low");
         let num = |v: Option<f64>| v.map_or("—".to_string(), |v| format!("{v:.0}"));
-        p.text(pos2(left, top + 16.0), Align2::LEFT_TOP, num(fps), bold(32.0), pal().text);
-        p.text(pos2(left + 96.0, top + 26.0), Align2::LEFT_TOP, num(low1), bold(20.0), pal().text);
+        p.text(pos2(left, top + 16.0), Align2::LEFT_TOP, num(fps), num_font(34.0), pal().text);
+        p.text(pos2(left + 96.0, top + 26.0), Align2::LEFT_TOP, num(low1), num_font(22.0), pal().text);
         let warm = rgb(sc.at(0.55));
-        p.text(pos2(left + 170.0, top + 26.0), Align2::LEFT_TOP, num(low01), bold(20.0), warm);
+        p.text(pos2(left + 170.0, top + 26.0), Align2::LEFT_TOP, num(low01), num_font(22.0), warm);
         // a bar a second (or a slice of the session), dips in red
         let area_r = Rect::from_min_max(pos2(left, top + 66.0), pos2(right, r.bottom() - 42.0));
         if !bars.is_empty() {
@@ -1488,7 +1563,6 @@ fn clock(unix: i64, seconds: bool) -> String {
 
 /// One of the four cards on top.
 struct Card {
-    icon: &'static str,
     title: String,
     sub: String,
     value: String,
@@ -1496,56 +1570,138 @@ struct Card {
     color: Color32,
     /// Pieces of the line under the value.
     line: Vec<(String, Color32)>,
-    spark: Vec<f32>,
-    spark_max: f32,
+    /// The reading as 0..1 for the dial or the bar (None: unknown).
+    frac: Option<f32>,
 }
 
 impl Card {
-    fn paint(&self, p: &Painter, r: Rect) {
-        panel(p, r);
-        let left = r.left() + 18.0;
-        let ib = Rect::from_min_size(pos2(left, r.top() + 16.0), vec2(34.0, 34.0));
-        p.rect_filled(ib, 9.0, pal().card_hi);
-        p.text(ib.center(), Align2::CENTER_CENTER, self.icon, icon_font(16.0), pal().dim);
-        let tx = ib.right() + 12.0;
-        let max = r.right() - 16.0 - tx;
+    /// The processor or the graphics card: a 240° dial with a tick every 5%
+    /// (lit up to the reading, in the scale's colours), the reading in it,
+    /// the name and the details under it.
+    fn paint_dial(&self, p: &Painter, r: Rect, sc: &Scale) {
+        let frac = self.frac.unwrap_or(0.0).clamp(0.0, 1.0);
+        let rad = ((r.width() - 96.0) / 2.0).min((r.height() - 58.0) / 2.0).clamp(46.0, 104.0);
+        let c = pos2(r.center().x, r.top() + 30.0 + rad);
+        let at = |deg: f32, rr: f32| {
+            let a = deg.to_radians();
+            pos2(c.x + rr * a.sin(), c.y - rr * a.cos())
+        };
+        for i in 0..=20 {
+            let deg = -120.0 + i as f32 * 12.0;
+            let major = i % 2 == 0;
+            let lit = self.frac.is_some() && i as f32 * 0.05 <= frac + 1e-4;
+            let col = if lit { rgb(sc.at(i as f32 * 0.05)) } else { pal().border };
+            let r1 = rad + if major { 21.0 } else { 17.0 };
+            p.line_segment(
+                [at(deg, rad + 12.0), at(deg, r1)],
+                Stroke::new(if major { 2.0 } else { 1.2 }, col),
+            );
+            if i % 10 == 0 {
+                p.text(
+                    at(deg, rad + 31.0),
+                    Align2::CENTER_CENTER,
+                    (i * 5).to_string(),
+                    num_font(11.0),
+                    pal().faint,
+                );
+            }
+        }
+        let arc = |from: f32, to: f32, col: Color32| {
+            let steps = (((to - from).abs() / 2.0).ceil() as usize).max(2);
+            let pts: Vec<Pos2> =
+                (0..=steps).map(|k| at(from + (to - from) * k as f32 / steps as f32, rad)).collect();
+            p.add(Shape::line(pts, Stroke::new(10.0, col)));
+            // round ends
+            p.circle_filled(at(from, rad), 5.0, col);
+            p.circle_filled(at(to, rad), 5.0, col);
+        };
+        arc(-120.0, 120.0, pal().card_hi);
+        if self.frac.is_some() && frac > 0.004 {
+            arc(-120.0, -120.0 + 240.0 * frac, self.color);
+        }
+        // the reading, its unit beside it
+        let size = (rad * 0.62).clamp(30.0, 62.0);
+        let g = p.layout_no_wrap(self.value.clone(), num_font(size), self.color);
+        let u = p.layout_no_wrap(self.unit.clone(), num_font(size * 0.34), pal().dim);
+        let (gw, gh) = (g.size().x, g.size().y);
+        let x0 = c.x - (gw + 2.0 + u.size().x) / 2.0;
+        let top = c.y - gh * 0.66;
+        let base = top + gh * 0.80;
+        p.galley(pos2(x0, top), g, self.color);
+        p.galley(pos2(x0 + gw + 2.0, base - u.size().y), u, pal().dim);
+        let y = c.y + rad * 0.34;
+        p.text(pos2(c.x, y), Align2::CENTER_TOP, &self.title, bold(14.0), pal().text);
+        let room = (r.width() - 36.0).max(40.0);
+        // inside the dial, clear of its 0 and 100
+        let inner = (rad * 1.55).max(40.0);
         p.text(
-            pos2(tx, r.top() + 16.0),
-            Align2::LEFT_TOP,
-            fit(p, &self.title, &bold(14.0), max),
-            bold(14.0),
-            pal().text,
-        );
-        p.text(
-            pos2(tx, r.top() + 35.0),
-            Align2::LEFT_TOP,
-            fit(p, &self.sub, &text_font(12.0), max),
+            pos2(c.x, y + 20.0),
+            Align2::CENTER_TOP,
+            fit(p, &self.sub, &text_font(12.0), inner),
             text_font(12.0),
             pal().dim,
         );
-        let vy = r.top() + 62.0;
-        let end = run(p, pos2(left, vy), &[(self.value.clone(), bold(38.0), self.color)]);
-        p.text(pos2(end + 4.0, vy + 22.0), Align2::LEFT_TOP, &self.unit, text_font(15.0), pal().dim);
-        let mut x = left;
-        for (t, c) in &self.line {
-            let rr = p.text(
-                pos2(x, r.top() + 112.0),
-                Align2::LEFT_TOP,
-                fit(p, t, &text_font(12.5), r.right() - 16.0 - x),
-                text_font(12.5),
-                *c,
-            );
-            x = rr.right() + 14.0;
-            if x > r.right() - 30.0 {
-                break;
+        // the details, centred under the dial
+        let parts: Vec<(String, Color32)> = self.line.iter().take(3).cloned().collect();
+        let widths: Vec<f32> = parts.iter().map(|(t, _)| text_w(p, t, text_font(12.5))).collect();
+        let total: f32 = widths.iter().sum::<f32>() + 14.0 * (parts.len().saturating_sub(1)) as f32;
+        if total <= room {
+            let mut x = c.x - total / 2.0;
+            for ((t, col), tw) in parts.iter().zip(&widths) {
+                p.text(pos2(x, r.bottom() - 26.0), Align2::LEFT_TOP, t, text_font(12.5), *col);
+                x += tw + 14.0;
             }
         }
-        // inside the card's rounded corners (Vlad: the line stuck out at the edges)
-        let spark = Rect::from_min_max(
-            pos2(r.left() + R + 2.0, r.bottom() - 42.0),
-            pos2(r.right() - R - 2.0, r.bottom() - 12.0),
+    }
+
+    /// Memory or a drive: the name and the reading on a line, a bar of 20
+    /// segments lit in the scale's colours, the details under it.
+    fn paint_bar(&self, p: &Painter, r: Rect, sc: &Scale) {
+        let (x0, x1) = (r.left() + 24.0, r.right() - 24.0);
+        let top = r.top() + (r.height() - 78.0).max(0.0) / 2.0;
+        let t = p.text(pos2(x0, top), Align2::LEFT_TOP, &self.title, bold(15.0), pal().text);
+        let unit = p.text(pos2(x1, top + 4.0), Align2::RIGHT_TOP, &self.unit, num_font(14.0), pal().dim);
+        let v = p.text(
+            pos2(unit.left() - 2.0, top - 6.0),
+            Align2::RIGHT_TOP,
+            &self.value,
+            num_font(28.0),
+            self.color,
         );
-        area(p, spark, &self.spark, self.spark_max, self.color, 70, 1.6);
+        let room = v.left() - t.right() - 24.0;
+        if room > 40.0 {
+            p.text(
+                pos2(t.right() + 12.0, top + 2.0),
+                Align2::LEFT_TOP,
+                fit(p, &self.sub, &text_font(12.0), room),
+                text_font(12.0),
+                pal().faint,
+            );
+        }
+        let frac = self.frac.unwrap_or(0.0).clamp(0.0, 1.0);
+        let n = 20;
+        let gap = 3.0;
+        let sw = (x1 - x0 - gap * (n - 1) as f32) / n as f32;
+        let sy = top + 30.0;
+        for i in 0..n {
+            let seg = Rect::from_min_size(pos2(x0 + i as f32 * (sw + gap), sy), vec2(sw, 14.0));
+            if (i as f32 + 0.5) / n as f32 <= frac {
+                p.rect_filled(seg, 2.0, rgb(sc.at((i + 1) as f32 / n as f32)));
+            } else {
+                p.rect_filled(seg, 2.0, pal().card_hi);
+                p.rect_stroke(seg, 2.0, Stroke::new(1.0, pal().border), StrokeKind::Inside);
+            }
+        }
+        // the first detail on the left, the rest on the right
+        let fy = sy + 22.0;
+        if let Some((t, col)) = self.line.first() {
+            p.text(pos2(x0, fy), Align2::LEFT_TOP, t, text_font(12.5), *col);
+        }
+        let mut x = x1;
+        for (t, col) in self.line.iter().skip(1).rev() {
+            let rr = p.text(pos2(x, fy), Align2::RIGHT_TOP, t, text_font(12.5), *col);
+            x = rr.left() - 14.0;
+        }
     }
 }
 

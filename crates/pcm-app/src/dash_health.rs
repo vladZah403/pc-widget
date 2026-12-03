@@ -465,7 +465,7 @@ pub fn card(ui: &mut Ui, w: f32, d: &Data) {
         c - vec2(0.0, 6.0),
         Align2::CENTER_CENTER,
         score.to_string(),
-        bold(if wide { 34.0 } else { 26.0 }),
+        crate::dash_home::num_font(if wide { 40.0 } else { 30.0 }),
         col,
     );
     p.text(

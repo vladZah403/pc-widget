@@ -162,6 +162,7 @@ fn fonts() -> FontDefinitions {
         ("ui-semibold", "seguisb.ttf"),
         ("symbols", "seguisym.ttf"),
         ("mdl2", "segmdl2.ttf"),
+        ("din", "bahnschrift.ttf"),
     ] {
         if let Ok(data) = std::fs::read(format!(r"{dir}\Fonts\{file}")) {
             defs.font_data.insert(name.into(), Arc::new(FontData::from_owned(data)));
@@ -177,6 +178,9 @@ fn fonts() -> FontDefinitions {
     // the family must exist even without the font (egui panics on an unknown one)
     let icons: Vec<String> = [have("mdl2"), have("symbols"), have("ui")].into_iter().flatten().collect();
     defs.families.insert(FontFamily::Name("icons".into()), icons);
+    let num: Vec<String> =
+        [have("din"), have("ui-semibold"), have("ui"), have("symbols")].into_iter().flatten().collect();
+    defs.families.insert(FontFamily::Name("num".into()), num);
     defs
 }
 
@@ -455,9 +459,15 @@ impl Dashboard {
             let resp = ui.interact(item, ui.scope_id().with(("nav", i)), Sense::click());
             let selected = self.tab == i;
             if selected {
-                p.rect_filled(item, 9.0, pal().card_hi);
+                p.rect_filled(item, 6.0, pal().card_hi);
+                // the instrument's marker: a short bar of the accent on the left
+                let mark = egui::Rect::from_min_size(
+                    pos2(item.left(), item.top() + 10.0),
+                    vec2(3.0, item.height() - 20.0),
+                );
+                p.rect_filled(mark, 1.5, pal().accent);
             } else if resp.hovered() {
-                p.rect_filled(item, 9.0, pal().card);
+                p.rect_filled(item, 6.0, pal().card);
             }
             let col = if selected { pal().text } else { pal().dim };
             let gx = if small { item.center().x } else { item.left() + 14.0 };

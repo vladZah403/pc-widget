@@ -45,7 +45,7 @@ pub fn stat_tiles(ui: &mut Ui, w: f32, tiles: &[Tile]) {
             } else {
                 p.layout_no_wrap(unit.clone(), text_font(12.0), pal().dim).size().x + 8.0
             };
-            let vf = bold(26.0);
+            let vf = crate::dash_home::num_font(28.0);
             let value = fit(p, value, &vf, tw - 30.0 - unit_w);
             let vr = p.text(t.left_top() + vec2(15.0, 32.0), Align2::LEFT_TOP, value, vf, *col);
             if !unit.is_empty() {
