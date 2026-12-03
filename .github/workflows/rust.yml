@@ -21,6 +21,9 @@ env:
   LHM_VERSION: "0.9.6"
   # checksum of LibreHardwareMonitor.zip from that release: a changed file stops the build
   LHM_SHA256: "086D9F1B5A99E643EDC2CFAAAC16051685B551E4C5AC0B32A57C58C0E529C001"
+  # Mesa's software OpenGL for the Windows 11 screenshots (only there, never shipped)
+  MESA_VERSION: "26.3.1"
+  MESA_SHA256: "64E84CF13D67DD354640BF443ED0445E6A83AFD06A5729F0750B3744D633B3F1"
 
 jobs:
   rust:
@@ -98,6 +101,28 @@ jobs:
           foreach ($need in "PC-Monitor/PC-Monitor.exe", "PC-Monitor/_internal/pcm-sensors.exe", "PC-Monitor/_internal/LibreHardwareMonitorLib.dll") {
             if ($names -notcontains $need) { throw "PC-Monitor.zip has no $need" }
           }
+
+      - name: Windows 11 screenshots (window, widget, taskbar panel)
+        # GitHub's Windows Server 2025 has Windows 11's shell: the checks
+        # a Windows 11 PC would need, by hand, on every push. Pictures in the
+        # "win11-shots" artifact, the panel's place in an annotation.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/mesa3d-$env:MESA_VERSION-release-msvc.7z"
+          Invoke-WebRequest $url -OutFile mesa.7z
+          $hash = (Get-FileHash mesa.7z -Algorithm SHA256).Hash
+          if ($hash -ne $env:MESA_SHA256) { throw "mesa checksum mismatch: $hash" }
+          ./.github/win11-shots.ps1 -App dist2\PC-Monitor -Mesa mesa.7z -Out win11-shots
+
+      - name: Upload the Windows 11 screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win11-shots
+          path: win11-shots/*.png
+          retention-days: 14
+          if-no-files-found: ignore
 
       - name: Targets (idle CPU and memory, exe size)
         # the plan's targets: a build that misses one is not released
