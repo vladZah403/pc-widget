@@ -28,6 +28,26 @@ public static class W {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    public delegate bool EnumProc(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr p);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    // a process's top-level windows: "class (shown WxH)", for the report
+    public static string Windows(uint pid) {
+        var list = new System.Collections.Generic.List<string>();
+        EnumWindows((h, p) => {
+            uint owner;
+            GetWindowThreadProcessId(h, out owner);
+            if (owner == pid) {
+                var sb = new System.Text.StringBuilder(256);
+                GetClassName(h, sb, 256);
+                RECT r;
+                GetWindowRect(h, out r);
+                list.Add(string.Format("{0} ({1} {2}x{3})", sb, IsWindowVisible(h) ? "shown" : "hidden", r.Right - r.Left, r.Bottom - r.Top));
+            }
+            return true;
+        }, IntPtr.Zero);
+        return string.Join(", ", list);
+    }
 }
 "@
 
@@ -55,8 +75,15 @@ $root = Join-Path $env:RUNNER_TEMP "pcm-shots"
 New-Item -ItemType Directory $root -Force | Out-Null
 Copy-Item $App $root -Recurse -Force
 $copy = Join-Path $root (Split-Path $App -Leaf)
-# Mesa's OpenGL (llvmpipe) next to the exe: Windows loads it before its own
-& 7z e $Mesa "-o$copy" "x64\*.dll" -y | Out-Null
+# Mesa's OpenGL (llvmpipe) next to the exe, Windows loads it before its own:
+# opengl32.dll and what it needs, nothing else of Mesa's
+$mesaDir = Join-Path $root "mesa"
+& 7z e $Mesa "-o$mesaDir" "x64\*.dll" -y | Out-Null
+$mesaList = "Mesa: " + ((Get-ChildItem $mesaDir -Filter *.dll).Name -join ", ")
+$mesaList
+foreach ($dll in "opengl32.dll", "libgallium_wgl.dll", "libglapi.dll") {
+    if (Test-Path "$mesaDir\$dll") { Copy-Item "$mesaDir\$dll" $copy }
+}
 if (-not (Test-Path "$copy\opengl32.dll")) { throw "no opengl32.dll from Mesa" }
 
 $env:APPDATA = Join-Path $root "appdata"
@@ -66,9 +93,19 @@ Set-Content "$env:APPDATA\PC-Monitor\config-2.toml" "widget = true`ntaskbar = tr
 $os = [Environment]::OSVersion.Version
 "Windows build $($os.Build)"
 # by hand: the widget, the tray icons, the taskbar panel and the window
-Start-Process "$copy\PC-Monitor.exe" | Out-Null
+$started = Start-Process "$copy\PC-Monitor.exe" -PassThru
 Start-Sleep -Seconds 30
 Shot "1-window"
+# what runs: the widget process, the window's (--dashboard), their windows
+$procs = @(Get-CimInstance Win32_Process -Filter "Name='PC-Monitor.exe'")
+$seen = @($mesaList)
+if ($started.HasExited) { $seen += "the started copy exited with code $($started.ExitCode)" }
+foreach ($p in $procs) {
+    $kind = if ($p.CommandLine -match "--dashboard") { "window process" } else { "widget process" }
+    $seen += "$kind $($p.ProcessId): " + [W]::Windows([uint32]$p.ProcessId)
+}
+if ($procs.Count -eq 0) { $seen += "no PC-Monitor.exe running" }
+"::notice title=Windows 11 processes::" + ($seen -join " | ")
 
 $notes = @("build $($os.Build)")
 # the window, not the widget's own windows (also titled "PC Monitor", classes PCMonitor2*)
