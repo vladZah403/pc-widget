@@ -27,7 +27,7 @@ use crate::dash_procs::ProcsTab;
 use crate::dash_sessions::SessionsTab;
 use crate::dash_settings::SettingsTab;
 use crate::session_rec::LiveGame;
-use pcm_render::format::{dec, fmt_mem, tr};
+use pcm_render::format::{dec, fmt_mem, tr, trf};
 
 /// What the widget sends, one per line.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -373,6 +373,28 @@ impl Dashboard {
             self.change_config(|c| c.fps = on);
         }
         right = game.left() - 12.0;
+        // while the stress test runs: its time and "Стоп", on every page
+        if let Some((elapsed, length)) = crate::stress::running() {
+            let left = (length - elapsed).max(0.0) as u32;
+            let text = trf(
+                "Тест охлаждения {m}:{s} · Стоп",
+                &[("m", (left / 60).to_string()), ("s", format!("{:02}", left % 60))],
+            );
+            let tw = p.layout_no_wrap(text.clone(), bold(13.0), pal().hot).size().x;
+            let sr =
+                egui::Rect::from_min_size(pos2(right - tw - 32.0, y - pill_h / 2.0), vec2(tw + 32.0, pill_h));
+            let resp = ui.interact(sr, ui.scope_id().with("stress-stop"), Sense::click());
+            pill(&p, sr, resp.hovered());
+            p.rect_stroke(sr, pill_h / 2.0, egui::Stroke::new(1.0, pal().hot), egui::StrokeKind::Inside);
+            p.text(sr.center(), Align2::CENTER_CENTER, &text, bold(13.0), pal().hot);
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
+            if resp.clicked() {
+                crate::stress::stop(crate::stress::End::Stopped);
+            }
+            right = sr.left() - 12.0;
+        }
         // "Профиль  Работа ⌄"
         let names = [("work", tr("Работа")), ("game", tr("Игра"))];
         let current =
@@ -726,12 +748,12 @@ impl Dashboard {
                 self.procs.ui(ui, rows.as_ref(), sc.as_ref());
             }
             TAB_DEVICES => {
-                let (data, theme) = {
+                let (data, theme, alert_temp) = {
                     let f = self.feed.lock().unwrap_or_else(|e| e.into_inner());
-                    (f.data.clone(), f.theme.clone())
+                    (f.data.clone(), f.theme.clone(), f.cfg.as_ref().map_or(90, |c| c.alert_temp))
                 };
                 let sc = theme.map(|t| t.scale());
-                crate::dash_devices::ui(ui, data.as_ref(), sc.as_ref());
+                crate::dash_devices::ui(ui, data.as_ref(), sc.as_ref(), crate::stress::stop_at(alert_temp));
             }
             _ => {
                 let (cfg, start, data, theme, key) = {
@@ -837,6 +859,7 @@ impl eframe::App for Dashboard {
     /// The window closes: by its × (or Alt+F4) the widget is told (it may
     /// quit too); not when the widget has gone already or in a test run.
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        crate::stress::stop(crate::stress::End::Stopped);
         if self.quit_on_close && !self.feed.lock().map(|f| f.gone).unwrap_or(true) {
             send(&FromDashboard::Closed);
         }
@@ -868,6 +891,10 @@ impl eframe::App for Dashboard {
         }
         self.keys(&ctx);
         self.screenshot(&ctx);
+        // the stress test's time in the top bar moves
+        if crate::stress::running().is_some() {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
         let (focus, session, week, card) = {
             let mut f = self.feed.lock().unwrap_or_else(|e| e.into_inner());
             (
@@ -976,6 +1003,7 @@ pub fn run(tab: usize, offscreen: bool, screenshot: Option<String>, scroll: Opti
                         match msg {
                             ToDashboard::Feed { data, theme, custom, cfg, start, game } => {
                                 crate::apply_language(&cfg.lang);
+                                crate::stress::feed(&data);
                                 f.data = Some(*data);
                                 f.cfg = Some(*cfg);
                                 f.start = Some(start);
@@ -1073,6 +1101,10 @@ pub fn run(tab: usize, offscreen: bool, screenshot: Option<String>, scroll: Opti
             // and the settings searched (PCM_SETTINGS_SEARCH=text)
             if let Ok(q) = std::env::var("PCM_SETTINGS_SEARCH") {
                 d.settings.search_for(q);
+            }
+            // and a stress test running (PCM_STRESS_RUN=minutes, with the graphics card)
+            if let Some(m) = std::env::var("PCM_STRESS_RUN").ok().and_then(|v| v.parse().ok()) {
+                crate::stress::start(m, true, 90.0);
             }
             // and the FPS panel card on one game (PCM_FPS_FOR=program name)
             if let Ok(g) = std::env::var("PCM_FPS_FOR") {

@@ -34,6 +34,7 @@ mod icon;
 mod layered;
 mod report_win;
 mod session_rec;
+mod stress;
 mod taskbar;
 mod titlebar;
 mod tray;

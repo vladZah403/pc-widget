@@ -11,6 +11,7 @@ use pcm_render::widget::Data;
 
 use crate::dash_home::{alpha, bold, fit, icon, icon_font, pal, panel, rgb, text_font};
 use crate::dash_kit::{GAP, bar, button_at, sparkline};
+use crate::stress;
 use pcm_core::battery_report::{self, Month, Outlook};
 use pcm_win::diskuse::{Item, Place};
 use std::sync::Mutex;
@@ -266,6 +267,289 @@ fn battery_months(ui: &mut Ui, w: f32, sc: &Scale) {
     kv(&p, kx0, kx1, y, &tr("Прогноз"), &text, color);
 }
 
+/// The stress test's length (minutes) and whether it loads the graphics card.
+static STRESS_MIN: AtomicU64 = AtomicU64::new(3);
+static STRESS_GPU: AtomicBool = AtomicBool::new(true);
+
+/// "2:05"
+fn mm_ss(s: f32) -> String {
+    let s = s.max(0.0) as u32;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// The temperatures over the test: the processor's line, the graphics
+/// card's dashed, the stop limit as a red dashed line.
+fn stress_chart(p: &Painter, g: Rect, rep: &stress::Report) {
+    let (lo, hi) = (30.0f32, rep.stop_at + 5.0);
+    let y_of = |v: f32| g.bottom() - g.height() * ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
+    let x_of = |t: f32| g.left() + g.width() * (t / rep.length_s.max(1.0)).clamp(0.0, 1.0);
+    for v in [40.0, 60.0, 80.0] {
+        if v < hi {
+            let y = y_of(v);
+            p.line_segment([pos2(g.left(), y), pos2(g.right(), y)], Stroke::new(1.0, pal().grid));
+            p.text(
+                pos2(g.left() - 8.0, y),
+                Align2::RIGHT_CENTER,
+                format!("{v:.0}°"),
+                text_font(11.0),
+                pal().faint,
+            );
+        }
+    }
+    let y = y_of(rep.stop_at);
+    p.extend(Shape::dashed_line(
+        &[pos2(g.left(), y), pos2(g.right(), y)],
+        Stroke::new(1.0, pal().hot),
+        5.0,
+        4.0,
+    ));
+    p.text(
+        pos2(g.right(), y - 3.0),
+        Align2::RIGHT_BOTTOM,
+        trf("стоп {t}°", &[("t", format!("{:.0}", rep.stop_at))]),
+        text_font(11.0),
+        pal().hot,
+    );
+    let line = |pick: fn(&stress::Point) -> Option<f32>| -> Vec<Pos2> {
+        rep.points.iter().filter_map(|pt| pick(pt).map(|v| pos2(x_of(pt.t), y_of(v)))).collect()
+    };
+    let cpu = line(|pt| pt.cpu_t);
+    if cpu.len() > 1 {
+        p.add(Shape::line(cpu, Stroke::new(2.0, pal().cpu_line)));
+    } else if let Some(at) = cpu.first() {
+        p.circle_filled(*at, 3.5, pal().cpu_line);
+    }
+    let gpu = line(|pt| pt.gpu_t);
+    if gpu.len() > 1 {
+        p.extend(Shape::dashed_line(&gpu, Stroke::new(2.0, pal().gpu_line), 6.0, 4.0));
+    }
+    p.text(pos2(g.left(), g.bottom() + 6.0), Align2::LEFT_TOP, "0:00", text_font(11.0), pal().faint);
+    p.text(
+        pos2(g.right(), g.bottom() + 6.0),
+        Align2::RIGHT_TOP,
+        mm_ss(rep.length_s),
+        text_font(11.0),
+        pal().faint,
+    );
+}
+
+/// What the finished test says, and in which colour.
+fn stress_verdict(rep: &stress::Report) -> (String, Color32) {
+    use stress::End;
+    let cool = rep.cpu_max().is_some_and(|t| t < rep.stop_at - 10.0)
+        && rep.gpu_max().is_none_or(|t| t < rep.stop_at - 10.0);
+    match rep.end {
+        Some(End::Hot { t, .. }) => (
+            trf(
+                "Дошло до {t}°C — тест остановлен. Если так же в играх, почисти охлаждение от пыли и не ставь ноутбук на мягкое.",
+                &[("t", format!("{t:.0}"))],
+            ),
+            pal().hot,
+        ),
+        Some(End::Throttled) => (
+            tr(
+                "Процессор сбрасывал частоту из-за перегрева — тест остановлен. Охлаждению не хватает запаса.",
+            ),
+            pal().hot,
+        ),
+        Some(End::Done) if cool && rep.limited_s() == 0 => {
+            (tr("Охлаждение справляется с запасом."), pal().good)
+        }
+        Some(End::Done) if rep.limited_s() > 0 => (
+            tr("Охлаждение справляется; частоту ограничивало питание — для ноутбука это обычно."),
+            pal().warn,
+        ),
+        Some(End::Done) => (tr("Охлаждение справляется, но без большого запаса."), pal().warn),
+        Some(End::Stopped) => (tr("Тест остановлен."), pal().dim),
+        Some(End::Unplugged) => (tr("Тест остановлен: ноутбук перешёл на батарею."), pal().dim),
+        Some(End::NoSensor) => (tr("Тест остановлен: пропала температура."), pal().dim),
+        Some(End::NoData) => (tr("Тест остановлен: перестали приходить показания."), pal().dim),
+        None => (String::new(), pal().dim),
+    }
+}
+
+/// "Проверка охлаждения": the choice and "Запустить", the running test with
+/// "Стоп", then what it found.
+fn stress_card(ui: &mut Ui, w: f32, d: &Data, sc: &Scale, stop_at: f32) {
+    let rep = stress::report();
+    let running = rep.as_ref().is_some_and(|r| r.end.is_none());
+    let wide = w >= 760.0;
+    let side_w = 300.0;
+    let h = match &rep {
+        None => 196.0,
+        Some(_) if wide && running => 300.0,
+        Some(_) if wide => 356.0,
+        Some(_) => 344.0 + 7.0 * 26.0,
+    } + if wide { 0.0 } else { 44.0 };
+    let (r, _) = ui.allocate_exact_size(vec2(w, h), egui::Sense::hover());
+    // test runs: show the card (PCM_STRESS_CARD=1)
+    if std::env::var_os("PCM_STRESS_CARD").is_some() {
+        ui.scroll_to_rect(r, Some(egui::Align::BOTTOM));
+    }
+    let p = ui.painter().clone();
+    let sub = match &rep {
+        Some(rp) if running => trf("Идёт: осталось {t}", &[("t", mm_ss(rp.length_s - rp.elapsed_s))]),
+        _ => tr("Стресс-тест на 1–5 минут: как греется ПК под полной нагрузкой"),
+    };
+    head(&p, r, icon::CPU, &tr("Проверка охлаждения"), &sub);
+    let (x0, x1) = (r.left() + 18.0, r.right() - 18.0);
+    let gpu_ok = stress::gpu_watched(d) && !stress::gpu_failed();
+    // the buttons beside the title, or under it in a narrow window
+    let (ctrl_y, body_y) =
+        if wide { (r.top() + 18.0, r.top() + 72.0) } else { (r.top() + 66.0, r.top() + 116.0) };
+    // the head's right: "Стоп" while it runs, else the lengths and "Запустить"
+    if running {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+        let b = Rect::from_min_size(pos2(x1 - 120.0, ctrl_y), vec2(120.0, 34.0));
+        if button_at(ui, b, &tr("Стоп"), false, true, "stress-stop") {
+            stress::stop(stress::End::Stopped);
+        }
+    } else {
+        let why = stress::why_not(d, stop_at);
+        let label =
+            if rep.is_some() { tr("Запустить ещё раз") } else { tr("Запустить") };
+        let bw = p.layout_no_wrap(label.clone(), bold(13.0), pal().text).size().x + 32.0;
+        let b = Rect::from_min_size(pos2(x1 - bw, ctrl_y), vec2(bw, 34.0));
+        let minutes = STRESS_MIN.load(Ordering::Relaxed) as u32;
+        let mut bx = b.left() - 12.0;
+        for m in stress::LENGTHS.iter().rev() {
+            let t = trf("{m} мин", &[("m", m.to_string())]);
+            let mw = p.layout_no_wrap(t.clone(), bold(12.0), pal().text).size().x + 22.0;
+            let mr = Rect::from_min_size(pos2(bx - mw, ctrl_y + 3.0), vec2(mw, 28.0));
+            if button_at(ui, mr, &t, *m == minutes, false, &format!("stress-len-{m}")) {
+                STRESS_MIN.store(u64::from(*m), Ordering::Relaxed);
+            }
+            bx = mr.left() - 6.0;
+        }
+        if why.is_none() && button_at(ui, b, &label, true, false, "stress-start") {
+            let gpu = gpu_ok && STRESS_GPU.load(Ordering::Relaxed);
+            stress::start(minutes, gpu, stop_at);
+        } else if why.is_some() {
+            p.rect_stroke(b, 9.0, Stroke::new(1.0, pal().border), egui::StrokeKind::Inside);
+            p.text(b.center(), Align2::CENTER_CENTER, &label, bold(13.0), pal().faint);
+        }
+        // what it does and when it stops; why it can't start now
+        let mut y = body_y;
+        if rep.is_none() {
+            let text = trf(
+                "Нагружает процессор (и видеокарту, если выбрано) и следит за температурой и частотой. ПК остаётся рабочим. Тест сам остановится при {t}°C (порог из «Предупреждений»), при сбросе частоты из-за перегрева или если отключить зарядку.",
+                &[("t", format!("{stop_at:.0}"))],
+            );
+            y += note(&p, x0, y, (x1 - x0).min(900.0), &text) + 12.0;
+        } else {
+            y = r.bottom() - 40.0;
+        }
+        // "И видеокарту"
+        let gr = Rect::from_min_size(pos2(x0, y), vec2(360.0, 26.0));
+        if gpu_ok {
+            let on = STRESS_GPU.load(Ordering::Relaxed);
+            let resp = ui.interact(gr, ui.scope_id().with("stress-gpu"), egui::Sense::click());
+            crate::dash_kit::switch(
+                ui,
+                &p,
+                Rect::from_min_size(gr.min, vec2(38.0, 22.0)),
+                on,
+                "stress-gpu-sw",
+            );
+            p.text(
+                pos2(gr.left() + 48.0, gr.top() + 11.0),
+                Align2::LEFT_CENTER,
+                tr("И видеокарту"),
+                text_font(13.0),
+                pal().text,
+            );
+            if resp.clicked() {
+                STRESS_GPU.store(!on, Ordering::Relaxed);
+            }
+        } else {
+            let t = if stress::gpu_failed() {
+                tr("Видеокарту здесь не нагрузить (старый OpenGL) — только процессор")
+            } else {
+                tr("У видеокарты нет датчика температуры — её не нагружаю")
+            };
+            p.text(pos2(x0, gr.top() + 11.0), Align2::LEFT_CENTER, t, text_font(12.5), pal().dim);
+        }
+        if let Some(why) = why {
+            p.text(pos2(x1, gr.top() + 11.0), Align2::RIGHT_CENTER, why, text_font(12.5), pal().warn);
+        }
+    }
+    let Some(rep) = rep else { return };
+    // the chart, and beside it (or under it) the numbers
+    let top = body_y;
+    let (cx1, kx0, kx1, mut ky) =
+        if wide { (x1 - side_w - 24.0, x1 - side_w, x1, top + 4.0) } else { (x1, x0, x1, top + 214.0) };
+    let g = Rect::from_min_max(pos2(x0 + 36.0, top + 8.0), pos2(cx1, top + 180.0));
+    stress_chart(&p, g, &rep);
+    let (first_clock, late_clock) = rep.clocks();
+    let last = rep.points.last();
+    let temp_kv = |p: &Painter, y: f32, label: &str, now: Option<f32>, max: Option<f32>| {
+        let Some(max) = max else { return false };
+        let v = match now.filter(|_| running) {
+            Some(n) => trf("{n}°C · макс {m}°C", &[("n", format!("{n:.0}")), ("m", format!("{max:.0}"))]),
+            None => trf("макс {m}°C", &[("m", format!("{max:.0}"))]),
+        };
+        kv(p, kx0, kx1, y, label, &v, rgb(sc.heat(max)));
+        true
+    };
+    if temp_kv(&p, ky, &tr("Процессор"), last.and_then(|l| l.cpu_t), rep.cpu_max()) {
+        ky += 26.0;
+    }
+    if temp_kv(&p, ky, &tr("Видеокарта"), last.and_then(|l| l.gpu_t), rep.gpu_max()) {
+        ky += 26.0;
+    }
+    if let Some(now) = if running { last.and_then(|l| l.clock) } else { late_clock } {
+        let v = match first_clock {
+            Some(f) => {
+                trf("{n} ГГц (было {f})", &[("n", dec(format!("{now:.2}"))), ("f", dec(format!("{f:.2}")))])
+            }
+            None => trf("{n} ГГц", &[("n", dec(format!("{now:.2}")))]),
+        };
+        kv(&p, kx0, kx1, ky, &tr("Частота под нагрузкой"), &v, pal().text);
+        ky += 26.0;
+    }
+    if let Some(l) = last.filter(|_| running) {
+        kv(&p, kx0, kx1, ky, &tr("Загрузка процессора"), &format!("{:.0}%", l.load), pal().text);
+        ky += 26.0;
+    }
+    let limited = rep.limited_s();
+    kv(
+        &p,
+        kx0,
+        kx1,
+        ky,
+        &tr("Частота ограничивалась"),
+        &if limited == 0 { tr("нет") } else { trf("{s} с", &[("s", limited.to_string())]) },
+        if limited == 0 { pal().good } else { pal().warn },
+    );
+    ky += 26.0;
+    if !running {
+        kv(&p, kx0, kx1, ky, &tr("Длился"), &mm_ss(rep.elapsed_s), pal().text);
+        ky += 26.0;
+    }
+    // the graphics card's load: drawn here, a moving pattern
+    if running && rep.gpu {
+        let gr = Rect::from_min_size(pos2(kx0, ky + 8.0), vec2(kx1 - kx0, 64.0));
+        if let Some(cb) = stress::gpu_load(gr, pal().card_hi, pal().gpu_line) {
+            p.add(cb);
+            ui.ctx().request_repaint();
+        }
+        p.text(
+            pos2(kx0, gr.bottom() + 4.0),
+            Align2::LEFT_TOP,
+            tr("Нагрузка на видеокарту — пока открыта эта страница"),
+            text_font(11.0),
+            pal().faint,
+        );
+    }
+    if !running {
+        let (text, color) = stress_verdict(&rep);
+        let wrap = if wide { cx1 - x0 } else { x1 - x0 };
+        let gy = if wide { g.bottom() + 30.0 } else { ky + 6.0 };
+        let gal = p.layout(text, bold(13.0), color, wrap.min(760.0));
+        p.galley(pos2(x0, gy), gal, color);
+    }
+}
+
 /// "12,4 ГБ" or "850 МБ".
 fn size(bytes: u64) -> String {
     let gb = bytes as f64 / (1u64 << 30) as f64;
@@ -443,7 +727,7 @@ fn heights(d: &Data) -> [f32; 7] {
     [270.0, 270.0, 240.0, (100.0 + drives).max(240.0), 240.0, 240.0, 220.0 + fans]
 }
 
-pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>) {
+pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>, stop_at: f32) {
     let (Some(d), Some(sc)) = (d, sc) else {
         ui.label(egui::RichText::new(tr("Жду данные от виджета…")).color(pal().dim));
         return;
@@ -472,6 +756,8 @@ pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>) {
             battery_months(ui, w, sc);
             ui.add_space(GAP);
         }
+        stress_card(ui, w, d, sc, stop_at);
+        ui.add_space(GAP);
         disk_use(ui, w);
         ui.add_space(8.0);
     });

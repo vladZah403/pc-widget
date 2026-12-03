@@ -604,3 +604,37 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 пора менять батарею	time to replace the battery	час міняти батарею	Zeit, den Akku zu tauschen
 больше 10 лет до 70%	over 10 years to 70%	понад 10 років до 70%	über 10 Jahre bis 70 %
 70% ≈ {month}	70% ≈ {month}	70% ≈ {month}	70 % ≈ {month}
+{n} ГГц	{n} GHz	{n} ГГц	{n} GHz
+{n} ГГц (было {f})	{n} GHz (was {f})	{n} ГГц (було {f})	{n} GHz (vorher {f})
+{n}°C · макс {m}°C	{n}°C · max {m}°C	{n}°C · макс {m}°C	{n} °C · max. {m} °C
+{s} с	{s} s	{s} с	{s} s
+Видеокарту здесь не нагрузить (старый OpenGL) — только процессор	The graphics card can't be loaded here (old OpenGL): the processor only	Відеокарту тут не навантажити (старий OpenGL) — лише процесор	Die Grafikkarte lässt sich hier nicht auslasten (altes OpenGL): nur der Prozessor
+Длился	Lasted	Тривав	Dauer
+Дошло до {t}°C — тест остановлен. Если так же в играх, почисти охлаждение от пыли и не ставь ноутбук на мягкое.	It reached {t}°C and the test stopped. If games do the same, clean the dust out of the cooling and don't put the laptop on soft surfaces.	Дійшло до {t}°C — тест зупинено. Якщо так само в іграх, почисть охолодження від пилу й не став ноутбук на м'яке.	{t} °C erreicht – Test gestoppt. Ist es in Spielen genauso, entstaube die Kühlung und stell den Laptop nicht auf Weiches.
+Загрузка процессора	Processor load	Навантаження процесора	Prozessorlast
+Запустить	Start	Запустити	Starten
+Запустить ещё раз	Run again	Запустити ще раз	Erneut starten
+И видеокарту	The graphics card too	І відеокарту	Auch die Grafikkarte
+Идёт: осталось {t}	Running: {t} left	Триває: залишилось {t}	Läuft: noch {t}
+Нагружает процессор (и видеокарту, если выбрано) и следит за температурой и частотой. ПК остаётся рабочим. Тест сам остановится при {t}°C (порог из «Предупреждений»), при сбросе частоты из-за перегрева или если отключить зарядку.	Loads the processor (and the graphics card if chosen) and watches the temperature and the clock. The PC stays usable. The test stops by itself at {t}°C (the limit from Alerts), when the processor slows down from heat, or when the charger is unplugged.	Навантажує процесор (і відеокарту, якщо вибрано) і стежить за температурою та частотою. ПК лишається робочим. Тест сам зупиниться при {t}°C (поріг із «Попереджень»), при скиданні частоти через перегрів або якщо від'єднати зарядку.	Lastet den Prozessor (und die Grafikkarte, falls gewählt) aus und beobachtet Temperatur und Takt. Der PC bleibt benutzbar. Der Test stoppt von selbst bei {t} °C (Grenze aus „Warnungen“), wenn der Prozessor wegen Hitze drosselt oder das Ladegerät getrennt wird.
+Нагрузка на видеокарту — пока открыта эта страница	The graphics card is loaded while this page is open	Навантаження на відеокарту — поки відкрита ця сторінка	Die Grafikkarte wird belastet, solange diese Seite offen ist
+Нет температуры процессора: без неё тест не запускается	No processor temperature: the test doesn't start without it	Немає температури процесора: без неї тест не запускається	Keine Prozessortemperatur: ohne sie startet der Test nicht
+Охлаждение справляется с запасом.	The cooling copes with room to spare.	Охолодження справляється із запасом.	Die Kühlung schafft es mit Reserve.
+Охлаждение справляется, но без большого запаса.	The cooling copes, but without much room to spare.	Охолодження справляється, але без великого запасу.	Die Kühlung schafft es, aber ohne viel Reserve.
+Охлаждение справляется; частоту ограничивало питание — для ноутбука это обычно.	The cooling copes; the power budget held the clock back, which is usual for a laptop.	Охолодження справляється; частоту обмежувало живлення — для ноутбука це звично.	Die Kühlung schafft es; das Strombudget hat den Takt begrenzt – bei Laptops üblich.
+Подключи зарядку: на батарее тест не запускается	Plug in the charger: the test doesn't run on battery	Підключи зарядку: на батареї тест не запускається	Schließ das Ladegerät an: im Akkubetrieb startet der Test nicht
+Проверка охлаждения	Cooling check	Перевірка охолодження	Kühlungstest
+Процессор или видеокарта уже горячие ({t}°C): дай им остыть	The processor or graphics card is hot already ({t}°C): let it cool down	Процесор або відеокарта вже гарячі ({t}°C): дай їм охолонути	Prozessor oder Grafikkarte sind schon heiß ({t} °C): lass sie abkühlen
+Процессор сбрасывал частоту из-за перегрева — тест остановлен. Охлаждению не хватает запаса.	The processor slowed down from heat and the test stopped. The cooling has no room to spare.	Процесор скидав частоту через перегрів — тест зупинено. Охолодженню бракує запасу.	Der Prozessor hat wegen Hitze gedrosselt – Test gestoppt. Der Kühlung fehlt Reserve.
+Стоп	Stop	Стоп	Stopp
+Стресс-тест на 1–5 минут: как греется ПК под полной нагрузкой	A 1–5 minute stress test: how hot the PC gets under full load	Стрес-тест на 1–5 хвилин: як гріється ПК під повним навантаженням	Stresstest für 1–5 Minuten: wie heiß der PC unter Volllast wird
+Тест остановлен.	The test was stopped.	Тест зупинено.	Test gestoppt.
+Тест остановлен: ноутбук перешёл на батарею.	The test stopped: the laptop went on battery.	Тест зупинено: ноутбук перейшов на батарею.	Test gestoppt: der Laptop läuft auf Akku.
+Тест остановлен: перестали приходить показания.	The test stopped: the readings stopped coming.	Тест зупинено: перестали надходити показники.	Test gestoppt: es kamen keine Messwerte mehr.
+Тест остановлен: пропала температура.	The test stopped: the temperature went missing.	Тест зупинено: зникла температура.	Test gestoppt: die Temperatur fehlte.
+Тест охлаждения {m}:{s} · Стоп	Cooling check {m}:{s} · Stop	Тест охолодження {m}:{s} · Стоп	Kühlungstest {m}:{s} · Stopp
+У видеокарты нет датчика температуры — её не нагружаю	The graphics card has no temperature sensor, so it isn't loaded	Відеокарта не має датчика температури — її не навантажую	Die Grafikkarte hat keinen Temperatursensor – sie wird nicht belastet
+Частота ограничивалась	Clock held back	Частота обмежувалася	Takt begrenzt
+Частота под нагрузкой	Clock under load	Частота під навантаженням	Takt unter Last
+макс {m}°C	max {m}°C	макс {m}°C	max. {m} °C
+стоп {t}°	stop {t}°	стоп {t}°	Stopp {t}°
