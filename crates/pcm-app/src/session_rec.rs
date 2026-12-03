@@ -97,6 +97,11 @@ pub struct Recorder {
 
 impl Recorder {
     /// The game being recorded.
+    /// The recorded game's process.
+    pub fn pid(&self) -> Option<u32> {
+        self.rec.as_ref().map(|r| r.pid)
+    }
+
     pub fn game(&self) -> Option<&str> {
         self.rec.as_ref().map(|r| r.info.game.as_str())
     }
@@ -175,6 +180,10 @@ impl Recorder {
             gpu_t: d.temp_gpu,
             ram: Some(d.ram_pct),
             limit: d.cpu_limit.filter(|l| *l < 99.5),
+            rival: d.rival.clone(),
+            disk: Some(((d.io_read + d.io_write) / 1e6) as f32),
+            net: Some(((d.net_down + d.net_up) / 1e6) as f32),
+            ping: d.ping,
         });
     }
 

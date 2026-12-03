@@ -640,3 +640,26 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 стоп {t}°	stop {t}°	стоп {t}°	Stopp {t}°
 Получать бета-версии	Get beta versions	Отримувати бета-версії	Beta-Versionen erhalten
 Новое раньше всех; бета может быть с ошибками. Тоже с подписью	New things first; a beta may have bugs. Signed too	Нове раніше за всіх; бета може мати помилки. Теж із підписом	Neues zuerst; eine Beta kann Fehler haben. Ebenfalls signiert
+{a} → {b} FPS	{a} → {b} FPS	{a} → {b} FPS	{a} → {b} FPS
+{name} нагрузил процессор ({v}%)	{name} loaded the processor ({v}%)	{name} навантажив процесор ({v}%)	{name} hat den Prozessor belastet ({v} %)
+Видеокарта на пределе ({v}%): тяжёлая сцена	The graphics card at its limit ({v}%): a heavy scene	Відеокарта на межі ({v}%): важка сцена	Grafikkarte am Limit ({v} %): eine schwere Szene
+Диск занят: {v} МБ/с — подгрузка или фоновая запись	The drive was busy: {v} MB/s, loading or writing in the background	Диск зайнятий: {v} МБ/с — підвантаження або фоновий запис	Laufwerk ausgelastet: {v} MB/s – Nachladen oder Schreiben im Hintergrund
+Загрузка из сети: {v} МБ/с	A download: {v} MB/s	Завантаження з мережі: {v} МБ/с	Ein Download: {v} MB/s
+Память заполнена ({v}%)	Memory full ({v}%)	Пам'ять заповнена ({v}%)	Speicher voll ({v} %)
+По датчикам причина не видна: сама игра или подгрузка	No cause in the readings: the game itself or loading	За датчиками причини не видно: сама гра або підвантаження	Keine Ursache in den Messwerten: das Spiel selbst oder Nachladen
+Показать все ({n})	Show all ({n})	Показати всі ({n})	Alle zeigen ({n})
+Почему лагало	Why it lagged	Чому лагало	Warum es ruckelte
+Провалов FPS не было	No FPS drops	Провалів FPS не було	Keine FPS-Einbrüche
+Провалов FPS: {n}	FPS drops: {n}	Провалів FPS: {n}	FPS-Einbrüche: {n}
+Провалов FPS: {n} · чаще всего: {cause} ({k})	FPS drops: {n} · most often: {cause} ({k})	Провалів FPS: {n} · найчастіше: {cause} ({k})	FPS-Einbrüche: {n} · am häufigsten: {cause} ({k})
+Процессор загружен на {v}%	The processor at {v}%	Процесор завантажений на {v}%	Prozessor bei {v} %
+Процессор сбросил частоту из-за перегрева	The processor slowed down from heat	Процесор скинув частоту через перегрів	Der Prozessor drosselte wegen Hitze
+Свернуть	Show less	Згорнути	Weniger
+Скачок пинга: {v} мс	A ping spike: {v} ms	Стрибок пінгу: {v} мс	Ping-Spitze: {v} ms
+видеокарта на пределе	the graphics card at its limit	відеокарта на межі	Grafikkarte am Limit
+диск	the drive	диск	Laufwerk
+загрузка из сети	a download	завантаження з мережі	Download
+не видна	not seen	не видно	nicht erkennbar
+память	memory	пам'ять	Speicher
+перегрев	heat	перегрів	Hitze
+процессор на пределе	the processor at its limit	процесор на межі	Prozessor am Limit

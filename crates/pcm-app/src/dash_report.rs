@@ -14,6 +14,7 @@ use egui::{
     Align2, Color32, CursorIcon, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 use pcm_core::frames::FRAME_PAUSE_S;
+use pcm_core::lag::{self, Cause};
 use pcm_core::session::{Session, SessionInfo};
 use pcm_render::format::{dec, tr, trf};
 use pcm_render::theme::Scale;
@@ -36,6 +37,51 @@ const STUTTER_HOT: f64 = 3.0;
 const GPU_BOUND: f32 = 90.0;
 const IGPU_BOUND: f32 = 80.0;
 const NOTE_SAVE_EVERY: f32 = 0.8;
+/// "Почему лагало" lists this many drops until "Показать все".
+const DROPS_SHOWN: usize = 6;
+
+/// "0:40" (minutes:seconds from the start).
+fn clock(t: f32) -> String {
+    let s = t.max(0.0) as u32;
+    format!("{}:{:02}", s / 60, s % 60)
+}
+
+/// What a drop's cause says, in its colour.
+fn cause_text(c: &Cause) -> (String, Color32) {
+    let v = |x: f32| format!("{x:.0}");
+    match c {
+        Cause::Heat => (tr("Процессор сбросил частоту из-за перегрева"), pal().hot),
+        Cause::Program(name, cpu) => {
+            (trf("{name} нагрузил процессор ({v}%)", &[("name", name.clone()), ("v", v(*cpu))]), pal().warn)
+        }
+        Cause::Memory(r) => (trf("Память заполнена ({v}%)", &[("v", v(*r))]), pal().warn),
+        Cause::Disk(mb) => {
+            (trf("Диск занят: {v} МБ/с — подгрузка или фоновая запись", &[("v", v(*mb))]), pal().cpu_line)
+        }
+        Cause::Ping(ms) => (trf("Скачок пинга: {v} мс", &[("v", ms.to_string())]), pal().gpu_line),
+        Cause::Download(mb) => {
+            (trf("Загрузка из сети: {v} МБ/с", &[("v", dec(format!("{mb:.1}")))]), pal().gpu_line)
+        }
+        Cause::CpuFull(c) => (trf("Процессор загружен на {v}%", &[("v", v(*c))]), pal().warn),
+        Cause::GpuFull(g) => (trf("Видеокарта на пределе ({v}%): тяжёлая сцена", &[("v", v(*g))]), pal().dim),
+        Cause::Unknown => (tr("По датчикам причина не видна: сама игра или подгрузка"), pal().faint),
+    }
+}
+
+/// The cause in a few words, for "чаще всего".
+fn cause_short(c: &Cause) -> String {
+    match c {
+        Cause::Heat => tr("перегрев"),
+        Cause::Program(name, _) => name.clone(),
+        Cause::Memory(_) => tr("память"),
+        Cause::Disk(_) => tr("диск"),
+        Cause::Ping(_) => tr("пинг"),
+        Cause::Download(_) => tr("загрузка из сети"),
+        Cause::CpuFull(_) => tr("процессор на пределе"),
+        Cause::GpuFull(_) => tr("видеокарта на пределе"),
+        Cause::Unknown => tr("не видна"),
+    }
+}
 
 /// The load and temperature lines: the GPU solid, the CPU dashed.
 const GPU_C: Color32 = Color32::from_rgb(243, 146, 55);
@@ -214,12 +260,16 @@ pub struct ReportPage {
     share_note: Option<(String, bool, Instant)>,
     /// The game's icon (the Games tab sets it).
     pub icon: Option<egui::TextureId>,
+    /// "Почему лагало": the FPS drops and their causes, and whether all show.
+    drops: Vec<lag::Drop>,
+    drops_all: bool,
 }
 
 impl ReportPage {
     pub fn open(p: &Path) -> std::io::Result<ReportPage> {
         let session = Session::load(p)?;
         let stats = stats(&session);
+        let drops = lag::drops(&session.info.samples);
         let note = std::fs::read_to_string(note_path(p)).unwrap_or_default();
         Ok(ReportPage {
             path: p.to_path_buf(),
@@ -234,6 +284,8 @@ impl ReportPage {
             share_now: false,
             share_note: None,
             icon: None,
+            drops,
+            drops_all: false,
         })
     }
 
@@ -278,6 +330,8 @@ impl ReportPage {
             if self.trend(ui, w, others) {
                 ui.add_space(GAP);
             }
+            self.lags(ui, w);
+            ui.add_space(GAP);
             let wide = w >= 980.0;
             let charts_w = if wide { w - SIDE_W - GAP } else { w };
             let chart_h = 190.0;
@@ -395,6 +449,78 @@ impl ReportPage {
             ui.interact(hover, ui.scope_id().with(("trend", k)), Sense::hover()).on_hover_text(tip);
         }
         true
+    }
+
+    /// "Почему лагало": each FPS drop (when, from how much to how little)
+    /// with what most likely caused it, and the cause seen most often.
+    fn lags(&mut self, ui: &mut Ui, w: f32) {
+        let n = self.drops.len();
+        let shown = if self.drops_all { n } else { n.min(DROPS_SHOWN) };
+        let row_h = 30.0;
+        let more = n > DROPS_SHOWN;
+        let h = 64.0 + shown as f32 * row_h + if more { 36.0 } else { 0.0 } + if n == 0 { 0.0 } else { 8.0 };
+        let (r, _) = ui.allocate_exact_size(vec2(w, h), Sense::hover());
+        let p = ui.painter().clone();
+        panel(&p, r);
+        p.text(
+            r.left_top() + vec2(18.0, 16.0),
+            Align2::LEFT_TOP,
+            tr("Почему лагало"),
+            bold(15.0),
+            pal().text,
+        );
+        let (summary, col) = match lag::main_cause(&self.drops) {
+            None => (tr("Провалов FPS не было"), pal().good),
+            Some((c, k)) if c != Cause::Unknown && k > 1 => (
+                trf(
+                    "Провалов FPS: {n} · чаще всего: {cause} ({k})",
+                    &[("n", n.to_string()), ("cause", cause_short(&c)), ("k", k.to_string())],
+                ),
+                pal().warn,
+            ),
+            Some(_) => (trf("Провалов FPS: {n}", &[("n", n.to_string())]), pal().dim),
+        };
+        p.text(pos2(r.right() - 18.0, r.top() + 18.0), Align2::RIGHT_TOP, &summary, bold(13.0), col);
+        let (x0, x1) = (r.left() + 18.0, r.right() - 18.0);
+        let mut y = r.top() + 56.0;
+        for (k, d) in self.drops.iter().take(shown).enumerate() {
+            let cy = y + row_h / 2.0;
+            if k % 2 == 1 {
+                p.rect_filled(
+                    Rect::from_min_max(pos2(x0 - 8.0, y), pos2(x1 + 8.0, y + row_h)),
+                    6.0,
+                    alpha(pal().card_hi, 90),
+                );
+            }
+            let when =
+                if d.to > d.from { format!("{}–{}", clock(d.from), clock(d.to)) } else { clock(d.from) };
+            p.text(pos2(x0, cy), Align2::LEFT_CENTER, when, text_font(12.5), pal().dim);
+            let fps =
+                trf("{a} → {b} FPS", &[("a", format!("{:.0}", d.usual)), ("b", format!("{:.0}", d.low))]);
+            p.text(pos2(x0 + 96.0, cy), Align2::LEFT_CENTER, fps, bold(12.5), pal().text);
+            let (text, c) = cause_text(&d.cause);
+            let tx = x0 + 230.0;
+            p.circle_filled(pos2(tx, cy), 4.0, c);
+            p.text(
+                pos2(tx + 12.0, cy),
+                Align2::LEFT_CENTER,
+                fit(&p, &text, &text_font(12.5), x1 - tx - 12.0),
+                text_font(12.5),
+                pal().text,
+            );
+            y += row_h;
+        }
+        if more {
+            let label = if self.drops_all {
+                tr("Свернуть")
+            } else {
+                trf("Показать все ({n})", &[("n", n.to_string())])
+            };
+            let resp = link(ui, pos2(x0, y + 8.0), Align2::LEFT_TOP, &label, "drops-all");
+            if resp {
+                self.drops_all = !self.drops_all;
+            }
+        }
     }
 
     /// "← Все сессии", the game, when and how long; compare, CSV, delete.

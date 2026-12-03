@@ -421,6 +421,15 @@ pub fn sample_session() -> Session {
                 gpu_t: Some(55.0 + f / 10.0),
                 ram: Some(52.0),
                 limit: None,
+                // a virus scan starts at 2:20 and takes the processor's breath
+                rival: Some(if (140.0..143.0).contains(&f) {
+                    ("msmpeng".into(), 41.0)
+                } else {
+                    ("discord".into(), 2.0)
+                }),
+                disk: Some(if (140.0..143.0).contains(&f) { 95.0 } else { 3.0 }),
+                net: Some(0.2),
+                ping: Some(38),
             }
         })
         .collect();

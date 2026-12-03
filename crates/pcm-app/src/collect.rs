@@ -4,7 +4,7 @@
 //! volumes every 5 s, battery every 5 s, SSD health every 60 s.
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -27,6 +27,9 @@ pub struct Shared {
     pub want_procs_all: AtomicBool,
     /// The hover card is up: the process list for its "больше всего".
     pub want_top: AtomicBool,
+    /// A game is recorded (its PID, 0: none): the busiest other program
+    /// each second, for "Почему лагало".
+    pub game_pid: AtomicU32,
     pub stop: AtomicBool,
     pub ping_host: Mutex<String>,
     /// The program's own PIDs (it and its helper), never offered for closing.
@@ -43,6 +46,7 @@ impl Shared {
             want_procs: AtomicBool::new(false),
             want_procs_all: AtomicBool::new(false),
             want_top: AtomicBool::new(false),
+            game_pid: AtomicU32::new(0),
             stop: AtomicBool::new(false),
             ping_host: Mutex::new(ping_host),
             pids: Mutex::new(vec![std::process::id()]),
@@ -199,13 +203,19 @@ fn run(shared: Arc<Shared>) {
         let traffic = traffic_session.as_ref().map(|n| n.take());
         let net_dt = (now_s() - net_at).max(0.5);
         net_at = now_s();
-        let (procs_list, procs_all) = if want_procs || want_all {
+        let game_pid = shared.game_pid.load(Ordering::Relaxed);
+        let mut rival = None;
+        let (procs_list, procs_all) = if want_procs || want_all || game_pid != 0 {
             let own = shared.pids.lock().map(|p| p.clone()).unwrap_or_default();
             let list: Vec<_> = tracker
                 .update(&procs.sample(), now_s(), threads)
                 .into_iter()
                 .filter(|g| !g.pids.iter().all(|p| own.contains(p)))
                 .collect();
+            // busiest first: the first that isn't the game
+            if game_pid != 0 {
+                rival = list.iter().find(|g| !g.pids.contains(&game_pid)).map(|g| (g.name.clone(), g.cpu));
+            }
             let top: Option<Vec<(String, f32, u64)>> =
                 want_procs.then(|| list.iter().take(5).map(|g| (g.name.clone(), g.cpu, g.memory)).collect());
             proc_count = want_all.then(|| list.iter().map(|g| g.pids.len() as u32).sum());
@@ -335,6 +345,7 @@ fn run(shared: Arc<Shared>) {
             pawnio,
             own_cpu,
             own_mem,
+            rival,
         };
         if let Ok(mut d) = shared.data.lock() {
             *d = Some(data);

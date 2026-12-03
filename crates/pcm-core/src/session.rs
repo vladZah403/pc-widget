@@ -33,6 +33,18 @@ pub struct Sample {
     /// it back (below 99.5): see throttle.rs.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<f32>,
+    /// The busiest other program (not the game, not PC Monitor) and its
+    /// share of the processor, % (2.1: lag.rs looks for causes of drops).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rival: Option<(String, f32)>,
+    /// The drives' reads and writes, MB/s.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub disk: Option<f32>,
+    /// The network, down and up, MB/s.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub net: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ping: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

@@ -7,6 +7,7 @@ pub mod config;
 pub mod frames;
 pub mod gpu_engines;
 pub mod history;
+pub mod lag;
 pub mod merge;
 pub mod model;
 pub mod nvme;

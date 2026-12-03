@@ -160,6 +160,9 @@ pub struct Data {
     /// PC Monitor's own CPU (% of the PC) and private memory.
     pub own_cpu: Option<f32>,
     pub own_mem: Option<u64>,
+    /// While a game is recorded: the busiest other program and its share
+    /// of the processor (%).
+    pub rival: Option<(String, f32)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

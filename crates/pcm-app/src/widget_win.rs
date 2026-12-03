@@ -1552,6 +1552,8 @@ impl App {
         if let Some(done) = self.recorder.poll(self.game.counter()) {
             self.finish_session(done);
         }
+        // the collector looks at the other programs while a game is recorded
+        self.shared.game_pid.store(self.recorder.pid().unwrap_or(0), Ordering::Relaxed);
         let was = self.game_fps;
         self.game_fps = game.is_some();
         match &game {
