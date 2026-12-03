@@ -3,6 +3,7 @@
 use std::path::Path;
 use std::ptr::null_mut;
 
+use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Gdi::{
     BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits, ReleaseDC,
 };
@@ -24,6 +25,40 @@ pub fn exe_icon(exe: &Path, size: u32) -> Option<Vec<u8>> {
     let rgba = pixels(icon, size);
     unsafe { DestroyIcon(icon) };
     rgba
+}
+
+/// The icon of a window (its class's, else the one it was given) at `size`
+/// px, as exe_icon gives. Works for a window of an elevated program too:
+/// the class's icon is read without sending it a message. (The handle as
+/// a number: it is only passed on to Windows, which checks it.)
+pub fn window_icon(hwnd: isize, size: u32) -> Option<Vec<u8>> {
+    let hwnd = hwnd as HWND;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CopyImage, GCLP_HICON, GCLP_HICONSM, GetClassLongPtrW, ICON_BIG, IMAGE_ICON, SMTO_ABORTIFHUNG,
+        SendMessageTimeoutW, WM_GETICON,
+    };
+    unsafe {
+        let mut icon = GetClassLongPtrW(hwnd, GCLP_HICON) as HICON;
+        if icon.is_null() {
+            let mut got = 0usize;
+            SendMessageTimeoutW(hwnd, WM_GETICON, ICON_BIG as usize, 0, SMTO_ABORTIFHUNG, 200, &mut got);
+            icon = got as HICON;
+        }
+        if icon.is_null() {
+            icon = GetClassLongPtrW(hwnd, GCLP_HICONSM) as HICON;
+        }
+        if icon.is_null() {
+            return None;
+        }
+        // the window's icon is the window's: scale a copy of our own
+        let copy = CopyImage(icon as _, IMAGE_ICON, size as i32, size as i32, 0) as HICON;
+        if copy.is_null() {
+            return None;
+        }
+        let rgba = pixels(copy, size);
+        DestroyIcon(copy);
+        rgba
+    }
 }
 
 /// An icon's colour bitmap (and its mask, for icons without alpha) as RGBA.
@@ -83,6 +118,46 @@ mod tests {
         assert_eq!(px.len(), 32 * 32 * 4);
         assert!(px.as_chunks::<4>().0.iter().any(|p| p[3] == 255), "some opaque pixels");
         assert!(px.as_chunks::<4>().0.iter().any(|p| p[3] == 0), "a transparent edge");
+    }
+
+    #[test]
+    fn a_windows_own_icon() {
+        use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DefWindowProcW, DestroyWindow, IDI_APPLICATION, LoadIconW, RegisterClassW,
+            WNDCLASSW,
+        };
+        unsafe {
+            let class = wide("pcm-icon-test");
+            let wc = WNDCLASSW {
+                lpfnWndProc: Some(DefWindowProcW),
+                hInstance: GetModuleHandleW(null_mut()),
+                hIcon: LoadIconW(null_mut(), IDI_APPLICATION),
+                lpszClassName: class.as_ptr(),
+                ..std::mem::zeroed()
+            };
+            RegisterClassW(&wc);
+            let hwnd = CreateWindowExW(
+                0,
+                class.as_ptr(),
+                class.as_ptr(),
+                0,
+                0,
+                0,
+                10,
+                10,
+                null_mut(),
+                null_mut(),
+                wc.hInstance,
+                null_mut(),
+            );
+            assert!(!hwnd.is_null());
+            let px = window_icon(hwnd as isize, 64).expect("the class's icon");
+            DestroyWindow(hwnd);
+            assert_eq!(px.len(), 64 * 64 * 4);
+            assert!(px.as_chunks::<4>().0.iter().any(|p| p[3] == 255), "some opaque pixels");
+        }
+        assert!(window_icon(0, 64).is_none(), "no window, no icon");
     }
 
     #[test]

@@ -184,6 +184,72 @@ pub fn image_path(pid: u32) -> Option<std::path::PathBuf> {
     }
 }
 
+/// The program file of `pid` even when it can't be opened (a game started
+/// as admin, an anti-cheat-protected one): the kernel's list of processes
+/// names every image (SystemProcessIdInformation, as Process Explorer does).
+pub fn image_path_any(pid: u32) -> Option<std::path::PathBuf> {
+    image_path(pid).or_else(|| nt_image_path(pid))
+}
+
+fn nt_image_path(pid: u32) -> Option<std::path::PathBuf> {
+    use windows_sys::Wdk::System::SystemInformation::NtQuerySystemInformation;
+    use windows_sys::Win32::Foundation::UNICODE_STRING;
+    /// SYSTEM_PROCESS_ID_INFORMATION (class 88), not in windows-sys.
+    #[repr(C)]
+    struct IdInfo {
+        pid: usize,
+        name: UNICODE_STRING,
+    }
+    const SYSTEM_PROCESS_ID_INFORMATION: i32 = 88;
+    let mut buf = vec![0u16; 2048];
+    let mut info = IdInfo {
+        pid: pid as usize,
+        name: UNICODE_STRING { Length: 0, MaximumLength: (buf.len() * 2) as u16, Buffer: buf.as_mut_ptr() },
+    };
+    let status = unsafe {
+        NtQuerySystemInformation(
+            SYSTEM_PROCESS_ID_INFORMATION,
+            &mut info as *mut IdInfo as _,
+            size_of::<IdInfo>() as u32,
+            std::ptr::null_mut(),
+        )
+    };
+    if status < 0 || info.name.Length == 0 {
+        return None;
+    }
+    let nt = String::from_utf16_lossy(&buf[..info.name.Length as usize / 2]);
+    dos_path(&nt).map(std::path::PathBuf::from)
+}
+
+/// `\Device\HarddiskVolume3\Games\x.exe` -> `C:\Games\x.exe` (the drive
+/// letters' targets from QueryDosDevice).
+fn dos_path(nt: &str) -> Option<String> {
+    use windows_sys::Win32::Storage::FileSystem::QueryDosDeviceW;
+    for letter in b'A'..=b'Z' {
+        let drive = format!("{}:", letter as char);
+        let name = crate::wide(&drive);
+        let mut target = [0u16; 512];
+        let n = unsafe { QueryDosDeviceW(name.as_ptr(), target.as_mut_ptr(), target.len() as u32) } as usize;
+        if n == 0 {
+            continue;
+        }
+        // the first of the NUL-separated targets
+        let end = target[..n].iter().position(|c| *c == 0).unwrap_or(n);
+        let device = String::from_utf16_lossy(&target[..end]);
+        if let Some(rest) = strip_device(nt, &device) {
+            return Some(format!("{drive}{rest}"));
+        }
+    }
+    None
+}
+
+/// `nt` past `device`, when `device` is a whole first part of it.
+fn strip_device<'a>(nt: &'a str, device: &str) -> Option<&'a str> {
+    let head = nt.get(..device.len()).filter(|h| !device.is_empty() && h.eq_ignore_ascii_case(device))?;
+    let rest = &nt[head.len()..];
+    rest.starts_with('\\').then_some(rest)
+}
+
 /// Wait until process `pid` has exited (or `timeout` passed, or it can't be opened).
 pub fn wait_for_exit(pid: u32, timeout: std::time::Duration) {
     use windows_sys::Win32::Foundation::CloseHandle;
@@ -250,5 +316,19 @@ mod tests {
         let me = std::process::id();
         assert!(list.len() > 10);
         assert!(list.iter().any(|s| s.pid == me && s.private_ws > 0));
+    }
+
+    #[test]
+    fn the_kernel_names_our_file_too() {
+        let me = std::process::id();
+        let opened = super::image_path(me).expect("our own path");
+        let listed = super::nt_image_path(me).expect("the kernel's name, as a drive path");
+        assert_eq!(opened.to_string_lossy().to_lowercase(), listed.to_string_lossy().to_lowercase());
+        let device = r"\Device\HarddiskVolume3";
+        assert_eq!(
+            super::strip_device(r"\Device\HarddiskVolume3\Games\x.exe", device),
+            Some(r"\Games\x.exe")
+        );
+        assert_eq!(super::strip_device(r"\Device\HarddiskVolume31\x.exe", device), None);
     }
 }

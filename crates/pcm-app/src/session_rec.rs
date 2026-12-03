@@ -123,7 +123,7 @@ impl Recorder {
             windows: pcm_win::system::windows_build().map(|b| format!("build {b}")).unwrap_or_default(),
             ..SessionInfo::default()
         };
-        save_icon(g.pid, &g.name);
+        save_icon(g.pid, g.hwnd, &g.name);
         let h = unsafe { OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, 0, g.pid) };
         let process = (!h.is_null()).then(|| unsafe { OwnedHandle::from_raw_handle(h as _) });
         self.rec = Some(Recording {
@@ -257,16 +257,20 @@ pub fn icon_file(game: &str) -> PathBuf {
     sessions_dir(&crate::widget_win::data_dir()).join("icons").join(format!("{safe}.png"))
 }
 
-/// The game's icon for the Games page, from its exe, once per game (off
-/// the window's thread).
-fn save_icon(pid: u32, game: &str) {
+/// The game's icon for the Games page, once per game (off the window's
+/// thread): from its exe, found even for a game started as admin or
+/// guarded by an anti-cheat; else the game window's own icon.
+fn save_icon(pid: u32, hwnd: HWND, game: &str) {
     let file = icon_file(game);
     if file.exists() {
         return;
     }
-    let Some(exe) = pcm_win::processes::image_path(pid) else { return };
+    let exe = pcm_win::processes::image_path_any(pid);
+    // read now: the window may be gone by the time the exe is looked at
+    let from_window = pcm_win::icons::window_icon(hwnd as isize, ICON_PX);
     let _ = std::thread::Builder::new().name("game icon".into()).spawn(move || {
-        let Some(mut px) = pcm_win::icons::exe_icon(&exe, ICON_PX) else { return };
+        let from_exe = exe.and_then(|exe| pcm_win::icons::exe_icon(&exe, ICON_PX));
+        let Some(mut px) = from_exe.or(from_window) else { return };
         // tiny-skia keeps premultiplied colour
         for p in px.as_chunks_mut::<4>().0.iter_mut() {
             let a = p[3] as u16;
