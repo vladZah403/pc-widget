@@ -92,13 +92,19 @@ Set-Content "$env:APPDATA\PC-Monitor\config-2.toml" "widget = true`ntaskbar = tr
 
 $os = [Environment]::OSVersion.Version
 "Windows build $($os.Build)"
+# Mesa: the software renderer, not its D3D12 one (no GPU to map to)
+$env:GALLIUM_DRIVER = "llvmpipe"
+# what the program itself sees of the taskbar (its --diag line)
+# (a Windows program: Start-Process -Wait, as rust.yml's --diag step)
+Start-Process "$copy\PC-Monitor.exe" -Wait -ArgumentList "--diag", "--out", (Join-Path $root "diag.txt")
+$taskbarLine = (Get-Content (Join-Path $root "diag.txt") -ErrorAction SilentlyContinue | Where-Object { $_ -like "taskbar:*" }) -join " "
 # by hand: the widget, the tray icons, the taskbar panel and the window
 $started = Start-Process "$copy\PC-Monitor.exe" -PassThru
 Start-Sleep -Seconds 30
 Shot "1-window"
 # what runs: the widget process, the window's (--dashboard), their windows
 $procs = @(Get-CimInstance Win32_Process -Filter "Name='PC-Monitor.exe'")
-$seen = @($mesaList)
+$seen = @($mesaList, $taskbarLine)
 if ($started.HasExited) { $seen += "the started copy exited with code $($started.ExitCode)" }
 foreach ($p in $procs) {
     $kind = if ($p.CommandLine -match "--dashboard") { "window process" } else { "widget process" }
