@@ -313,6 +313,8 @@ struct App {
     game_gone: Option<std::time::Instant>,
     /// "game" was switched on by a game, not by hand: it goes when the game does.
     auto_switched: bool,
+    /// "Ускорять игры": the game boosted and the priority it had.
+    boosted: Option<(u32, Option<u32>)>,
     back_to: String,
     dashboard: Option<DashboardProc>,
     dash_inbox: Arc<Mutex<Vec<FromDashboard>>>,
@@ -1415,6 +1417,7 @@ impl App {
         c.fps_bg = new.fps_bg;
         c.fps_games = new.fps_games;
         c.auto_game = new.auto_game;
+        c.game_boost = new.game_boost;
         c.alerts = new.alerts;
         c.quiet_games = new.quiet_games;
         c.alert_temp = new.alert_temp;
@@ -1554,6 +1557,7 @@ impl App {
         }
         // the collector looks at the other programs while a game is recorded
         self.shared.game_pid.store(self.recorder.pid().unwrap_or(0), Ordering::Relaxed);
+        self.boost_tick();
         let was = self.game_fps;
         self.game_fps = game.is_some();
         match &game {
@@ -1595,6 +1599,39 @@ impl App {
             self.game.stop();
         }
         self.fps_tick();
+    }
+
+    /// "Ускорять игры": boost the recorded game (on mains power), put
+    /// everything back when it is over, the setting goes off or the laptop
+    /// goes on battery.
+    fn boost_tick(&mut self) {
+        let pid = self.recorder.pid();
+        let on_battery = self.data.as_ref().is_some_and(|d| d.battery.is_some_and(|(_, plugged)| !plugged));
+        let want = self.cfg.game_boost && pid.is_some() && !on_battery;
+        match (self.boosted, pid) {
+            (None, Some(pid)) if want => {
+                if let Some(token) = pcm_win::power::boost() {
+                    self.cfg.boost_restore = token;
+                    self.save();
+                }
+                let before = pcm_win::power::set_priority(pid, pcm_win::power::HIGH);
+                self.boosted = Some((pid, before));
+            }
+            (Some((boosted, _)), _) if !want || Some(boosted) != pid => self.unboost(),
+            _ => {}
+        }
+    }
+
+    /// Put back the power plan or mode and the game's priority.
+    fn unboost(&mut self) {
+        if let Some((pid, Some(before))) = self.boosted.take() {
+            let _ = pcm_win::power::set_priority(pid, before); // gone with the game: fine
+        }
+        if !self.cfg.boost_restore.is_empty() {
+            pcm_win::power::restore(&self.cfg.boost_restore);
+            self.cfg.boost_restore.clear();
+            self.save();
+        }
     }
 
     fn finish_session(&self, rec: Recording) {
@@ -2582,6 +2619,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         WM_DESTROY => {
             with_app(|a| {
+                a.unboost();
                 a.flush_history();
                 if let Some(rec) = a.recorder.stop() {
                     session_rec::finish_now(rec, &session_rec::sessions_dir(&data_dir()));
@@ -2814,6 +2852,13 @@ pub fn run(report: Option<String>, open: Option<usize>) -> i32 {
         if let elevation::Start::Leave = elevation::at_start(cfg.run_as_admin, &args) {
             return 0; // an elevated copy took over
         }
+        // a boost left by a crash mid-game: put the power plan or mode back
+        let mut cfg = cfg;
+        if !cfg.boost_restore.is_empty() {
+            pcm_win::power::restore(&cfg.boost_restore);
+            cfg.boost_restore.clear();
+            let _ = cfg.save(&cfg_path);
+        }
         // work from the data folder, not the program folder: a process sitting in
         // it (and its children: the helper, the window) would block an update
         let _ = std::env::set_current_dir(data_dir());
@@ -3045,6 +3090,7 @@ pub fn run(report: Option<String>, open: Option<usize>) -> i32 {
                 game_seen: None,
                 game_gone: None,
                 auto_switched: false,
+                boosted: None,
                 back_to: "work".into(),
                 dashboard: None,
                 dash_inbox: Arc::new(Mutex::new(Vec::new())),

@@ -182,6 +182,12 @@ pub struct Config {
     pub profile: String,
     /// Switch to "game" while a game is in front, back after it.
     pub auto_game: bool,
+    /// "Ускорять игры": while a game is recorded (not on battery), the
+    /// fastest power plan or mode and a high priority for the game.
+    pub game_boost: bool,
+    /// What to put back after a boost (pcm_win::power's token; empty: nothing
+    /// changed). Kept here so a crash mid-game is undone at the next start.
+    pub boost_restore: String,
     /// One of LANGS.
     pub lang: String,
     /// Temperatures need the sensor helper with admin rights (1.8's run_as_admin).
@@ -258,6 +264,8 @@ impl Default for Config {
             fps_bg: 0.85,
             profile: "work".into(),
             auto_game: true,
+            game_boost: false,
+            boost_restore: String::new(),
             lang: "auto".into(),
             run_as_admin: false,
             close_quits: false,

@@ -22,6 +22,7 @@ pub mod nettraffic;
 pub mod nvme;
 pub mod pdh;
 pub mod ping;
+pub mod power;
 pub mod processes;
 pub mod sensors_helper;
 pub mod smbios;

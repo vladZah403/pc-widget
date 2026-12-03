@@ -693,3 +693,5 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 сегодня	today	сьогодні	heute
 синих экранов: {n}	blue screens: {n}	синіх екранів: {n}	Bluescreens: {n}
 смотрю журнал…	reading the log…	дивлюся журнал…	lese das Protokoll…
+Ускорять игры	Boost games	Прискорювати ігри	Spiele beschleunigen
+На время игры — самый быстрый режим питания Windows и высокий приоритет игре; после игры всё возвращается. На батарее не включается	While a game runs: Windows' fastest power mode and a high priority for the game; everything goes back after it. Not on battery	На час гри — найшвидший режим живлення Windows і високий пріоритет грі; після гри все повертається. На батареї не вмикається	Während eines Spiels: der schnellste Energiemodus von Windows und hohe Priorität für das Spiel; danach wird alles zurückgesetzt. Nicht im Akkubetrieb
