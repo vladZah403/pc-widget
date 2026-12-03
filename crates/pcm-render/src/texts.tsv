@@ -576,3 +576,31 @@ FPS ниже обычного на {v}%	FPS {v}% below usual	FPS нижче зв
 {game} (своя)	{game} (own)	{game} (власна)	{game} (eigenes)
 Своя панель для этой игры	A panel of its own for this game	Власна панель для цієї гри	Eigenes Panel für dieses Spiel
 Выключено — панель как у всех игр	Off: the panel looks as in all games	Вимкнено — панель як у всіх ігор	Aus: das Panel wie in allen Spielen
+янв	Jan	січ	Jan
+фев	Feb	лют	Feb
+мар	Mar	бер	Mär
+апр	Apr	кві	Apr
+май	May	тра	Mai
+июн	Jun	чер	Jun
+июл	Jul	лип	Jul
+авг	Aug	сер	Aug
+сен	Sep	вер	Sep
+окт	Oct	жов	Okt
+ноя	Nov	лис	Nov
+дек	Dec	гру	Dez
+Батарея по месяцам	Battery by month	Батарея за місяцями	Akku nach Monaten
+Читаю отчёт Windows о батарее…	Reading Windows' battery report…	Читаю звіт Windows про батарею…	Lese den Akkubericht von Windows…
+Windows не дала отчёт о батарее	Windows gave no battery report	Windows не дала звіт про батарею	Windows hat keinen Akkubericht geliefert
+Ёмкость полной зарядки от новой батареи, по отчёту Windows	Full-charge capacity against a new battery, from Windows' report	Ємність повного заряду від нової батареї, за звітом Windows	Volle Ladekapazität gegenüber einem neuen Akku, laut Windows-Bericht
+пора менять	time to replace	час міняти	Zeit zum Tausch
+{month}: {v}% ({wh}), циклов: {c}	{month}: {v}% ({wh}), cycles: {c}	{month}: {v}% ({wh}), циклів: {c}	{month}: {v}% ({wh}), Zyklen: {c}
+{month}: {v}% ({wh})	{month}: {v}% ({wh})	{month}: {v}% ({wh})	{month}: {v}% ({wh})
+Сейчас	Now	Зараз	Jetzt
+Циклов зарядки	Charge cycles	Циклів заряджання	Ladezyklen
+За {n} мес.	In {n} months	За {n} міс.	In {n} Monaten
+Прогноз	Outlook	Прогноз	Prognose
+мало данных	too little data	замало даних	zu wenig Daten
+ёмкость почти не падает	capacity barely drops	ємність майже не падає	Kapazität sinkt kaum
+пора менять батарею	time to replace the battery	час міняти батарею	Zeit, den Akku zu tauschen
+больше 10 лет до 70%	over 10 years to 70%	понад 10 років до 70%	über 10 Jahre bis 70 %
+70% ≈ {month}	70% ≈ {month}	70% ≈ {month}	70 % ≈ {month}

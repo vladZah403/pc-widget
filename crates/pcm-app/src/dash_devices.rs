@@ -9,8 +9,9 @@ use pcm_render::format::{dec, fmt_disk, fmt_left, fmt_mem, fmt_speed, fmt_uptime
 use pcm_render::theme::Scale;
 use pcm_render::widget::Data;
 
-use crate::dash_home::{bold, fit, icon, icon_font, pal, panel, rgb, text_font};
+use crate::dash_home::{alpha, bold, fit, icon, icon_font, pal, panel, rgb, text_font};
 use crate::dash_kit::{GAP, bar, button_at, sparkline};
+use pcm_core::battery_report::{self, Month, Outlook};
 use pcm_win::diskuse::{Item, Place};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -47,6 +48,222 @@ fn start_scan() {
     if spawned.is_err() {
         s.running = false;
     }
+}
+
+/// "Батарея по месяцам": Windows' battery report, read on a thread when the
+/// page first shows (and again after BATTERY_AGAIN).
+struct BatteryMonths {
+    running: bool,
+    /// The months (none: Windows gave no report) and when they were read.
+    done: Option<(Vec<Month>, std::time::Instant)>,
+}
+
+static BATTERY: Mutex<BatteryMonths> = Mutex::new(BatteryMonths { running: false, done: None });
+const BATTERY_AGAIN: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+/// Months the chart shows at most.
+const BATTERY_MONTHS: usize = 18;
+const MONTH_NAMES: [&str; 12] =
+    ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+
+fn read_battery() {
+    let Ok(mut s) = BATTERY.lock() else { return };
+    if s.running || s.done.as_ref().is_some_and(|(_, at)| at.elapsed() < BATTERY_AGAIN) {
+        return;
+    }
+    s.running = true;
+    let spawned = std::thread::Builder::new().name("battery report".into()).spawn(|| {
+        let today = pcm_win::system::local_time();
+        let months = pcm_win::battery_report::read()
+            .map(|xml| battery_report::months(&battery_report::parse(&xml, &today)))
+            .unwrap_or_default();
+        if let Ok(mut s) = BATTERY.lock() {
+            s.done = Some((months, std::time::Instant::now()));
+            s.running = false;
+        }
+    });
+    if spawned.is_err() {
+        s.running = false;
+    }
+}
+
+/// "июн" (and "июн 2026" with the year) for "2026-06".
+fn month_name(m: &str, year: bool) -> String {
+    let i = m.get(5..7).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 12);
+    let name = tr(MONTH_NAMES[i - 1]);
+    if year { format!("{name} {}", m.get(..4).unwrap_or("")) } else { name }
+}
+
+/// "35,4 из 42,0 Вт·ч"
+fn wh_of(full: u32, design: u32) -> String {
+    trf(
+        "{a} из {b} Вт·ч",
+        &[
+            ("a", dec(format!("{:.1}", full as f32 / 1000.0))),
+            ("b", dec(format!("{:.1}", design as f32 / 1000.0))),
+        ],
+    )
+}
+
+/// The card: the capacity as a line over the months, now and where it heads.
+fn battery_months(ui: &mut Ui, w: f32, sc: &Scale) {
+    read_battery();
+    let (running, months) = match BATTERY.lock() {
+        Ok(s) => (s.running, s.done.as_ref().map(|(m, _)| m.clone())),
+        Err(_) => return,
+    };
+    let months: Vec<Month> = months.unwrap_or_default();
+    let shown = &months[months.len().saturating_sub(BATTERY_MONTHS)..];
+    let wide = w >= 760.0;
+    let side_w = 300.0;
+    let h = if shown.is_empty() {
+        100.0
+    } else if wide {
+        270.0
+    } else {
+        270.0 + 4.0 * 26.0 + 12.0
+    };
+    let (r, _) = ui.allocate_exact_size(vec2(w, h), egui::Sense::hover());
+    // test runs: show the card (PCM_BATTERY_MONTHS=1)
+    if std::env::var_os("PCM_BATTERY_MONTHS").is_some() {
+        ui.scroll_to_rect(r, Some(egui::Align::BOTTOM));
+    }
+    let p = ui.painter().clone();
+    let sub = if running && months.is_empty() {
+        tr("Читаю отчёт Windows о батарее…")
+    } else if shown.is_empty() {
+        tr("Windows не дала отчёт о батарее")
+    } else {
+        tr("Ёмкость полной зарядки от новой батареи, по отчёту Windows")
+    };
+    head(&p, r, icon::POWER, &tr("Батарея по месяцам"), &sub);
+    if running {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(300));
+    }
+    let Some(last) = shown.last() else { return };
+    // the chart: from a little under the lowest month up to 100%
+    let lowest = shown.iter().map(|m| m.health).fold(100.0, f32::min);
+    // (whole tens, so the middle line is a round number too)
+    let lo = (((lowest - 5.0) / 10.0).floor() * 10.0).clamp(0.0, 80.0);
+    let (x0, x1) =
+        (r.left() + 18.0 + 40.0, if wide { r.right() - 18.0 - side_w - 24.0 } else { r.right() - 18.0 });
+    let g = Rect::from_min_max(pos2(x0, r.top() + 76.0), pos2(x1, r.top() + 226.0));
+    let y_of = |v: f32| g.bottom() - g.height() * ((v - lo) / (100.0 - lo)).clamp(0.0, 1.0);
+    for k in 0..=2 {
+        let v = lo + (100.0 - lo) * k as f32 / 2.0;
+        let y = y_of(v);
+        p.line_segment([pos2(g.left(), y), pos2(g.right(), y)], Stroke::new(1.0, pal().grid));
+        p.text(
+            pos2(g.left() - 8.0, y),
+            Align2::RIGHT_CENTER,
+            format!("{v:.0}%"),
+            text_font(11.0),
+            pal().faint,
+        );
+    }
+    // where a battery is worth replacing
+    if battery_report::REPLACE_AT > lo {
+        let y = y_of(battery_report::REPLACE_AT);
+        let dash = Shape::dashed_line(
+            &[pos2(g.left(), y), pos2(g.right(), y)],
+            Stroke::new(1.0, pal().hot),
+            5.0,
+            4.0,
+        );
+        p.extend(dash);
+        p.text(pos2(g.right(), y - 3.0), Align2::RIGHT_BOTTOM, tr("пора менять"), text_font(11.0), pal().hot);
+    }
+    let n = shown.len();
+    let x_of =
+        |i: usize| if n == 1 { g.center().x } else { g.left() + g.width() * i as f32 / (n - 1) as f32 };
+    let pts: Vec<Pos2> = shown.iter().enumerate().map(|(i, m)| pos2(x_of(i), y_of(m.health))).collect();
+    let col = pal().good;
+    if n > 1 {
+        // a soft fill under the line, a quad per month
+        for w in pts.windows(2) {
+            let quad = vec![w[0], w[1], pos2(w[1].x, g.bottom()), pos2(w[0].x, g.bottom())];
+            p.add(Shape::convex_polygon(quad, alpha(col, 28), Stroke::NONE));
+        }
+        p.add(Shape::line(pts.clone(), Stroke::new(2.0, col)));
+    }
+    // a label every few months so they don't crowd; the year on the first and on January
+    let every = ((n as f32 * 46.0 / g.width().max(1.0)).ceil() as usize).max(1);
+    for (i, (m, pt)) in shown.iter().zip(&pts).enumerate() {
+        let hover = ui
+            .interact(
+                Rect::from_center_size(*pt, vec2(18.0, 18.0)),
+                ui.scope_id().with(("battery-month", i)),
+                egui::Sense::hover(),
+            )
+            .on_hover_text(match m.cycles {
+                Some(c) => trf(
+                    "{month}: {v}% ({wh}), циклов: {c}",
+                    &[
+                        ("month", month_name(&m.month, true)),
+                        ("v", format!("{:.0}", m.health)),
+                        ("wh", wh_of(m.full_mwh, m.design_mwh)),
+                        ("c", c.to_string()),
+                    ],
+                ),
+                None => trf(
+                    "{month}: {v}% ({wh})",
+                    &[
+                        ("month", month_name(&m.month, true)),
+                        ("v", format!("{:.0}", m.health)),
+                        ("wh", wh_of(m.full_mwh, m.design_mwh)),
+                    ],
+                ),
+            })
+            .hovered();
+        p.circle_filled(*pt, if hover { 5.0 } else { 3.5 }, col);
+        if i % every == 0 || i + 1 == n {
+            let year = i == 0 || m.month.ends_with("-01");
+            p.text(
+                pos2(pt.x, g.bottom() + 8.0),
+                Align2::CENTER_TOP,
+                month_name(&m.month, year),
+                text_font(11.0),
+                pal().dim,
+            );
+        }
+    }
+    // now, the cycles, the year's change and the outlook
+    let (kx0, kx1, mut y) = if wide {
+        (r.right() - 18.0 - side_w, r.right() - 18.0, r.top() + 80.0)
+    } else {
+        (r.left() + 18.0, r.right() - 18.0, r.top() + 262.0)
+    };
+    kv(
+        &p,
+        kx0,
+        kx1,
+        y,
+        &tr("Сейчас"),
+        &format!("{:.0}% · {}", last.health, wh_of(last.full_mwh, last.design_mwh)),
+        rgb(sc.at(1.0 - last.health / 100.0)),
+    );
+    y += 26.0;
+    if let Some(c) = last.cycles {
+        kv(&p, kx0, kx1, y, &tr("Циклов зарядки"), &c.to_string(), pal().text);
+        y += 26.0;
+    }
+    if let Some(first) = months.get(months.len().saturating_sub(13)).filter(|f| f.month != last.month) {
+        let d = last.health - first.health;
+        let v = format!("{}{}%", if d < 0.0 { "−" } else { "+" }, dec(format!("{:.1}", d.abs())));
+        let n = battery_report::months_between(&first.month, &last.month);
+        kv(&p, kx0, kx1, y, &trf("За {n} мес.", &[("n", n.to_string())]), &v, pal().text);
+        y += 26.0;
+    }
+    let (text, color) = match battery_report::outlook(&months) {
+        Outlook::Unknown => (tr("мало данных"), pal().dim),
+        Outlook::Steady => (tr("ёмкость почти не падает"), pal().good),
+        Outlook::Worn => (tr("пора менять батарею"), pal().hot),
+        Outlook::Falling { months: m, .. } if m > 120 => (tr("больше 10 лет до 70%"), pal().good),
+        Outlook::Falling { months: m, .. } => (
+            trf("70% ≈ {month}", &[("month", month_name(&battery_report::add_months(&last.month, m), true))]),
+            if m <= 12 { pal().warn } else { pal().text },
+        ),
+    };
+    kv(&p, kx0, kx1, y, &tr("Прогноз"), &text, color);
 }
 
 /// "12,4 ГБ" or "850 МБ".
@@ -251,6 +468,10 @@ pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>) {
             }
         }
         ui.add_space(GAP);
+        if d.battery.is_some() || std::env::var_os("PCM_BATTERY_MONTHS").is_some() {
+            battery_months(ui, w, sc);
+            ui.add_space(GAP);
+        }
         disk_use(ui, w);
         ui.add_space(8.0);
     });
