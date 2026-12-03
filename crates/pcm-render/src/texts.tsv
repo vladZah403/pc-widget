@@ -724,3 +724,11 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 Свежий драйвер {maker}	The latest {maker} driver	Свіжий драйвер {maker}	Aktueller {maker}-Treiber
 Нет драйвера видеокарты: игры будут тормозить. Поставь его с сайта производителя	No graphics driver: games will stutter. Install it from the maker's site	Немає драйвера відеокарти: ігри гальмуватимуть. Встанови його з сайту виробника	Kein Grafiktreiber: Spiele werden ruckeln. Installiere ihn von der Website des Herstellers
 Драйвер старше года: в новых версиях исправления и прирост в играх	The driver is over a year old: newer ones bring fixes and more FPS in games	Драйвер старший за рік: у нових версіях виправлення й приріст в іграх	Der Treiber ist über ein Jahr alt: neuere bringen Korrekturen und mehr FPS
+Ресурс SSD	SSD life	Ресурс SSD	SSD-Lebensdauer
+Ресурс SSD {d}	SSD life {d}	Ресурс SSD {d}	SSD-Lebensdauer {d}
+{v} в день	{v} a day	{v} на день	{v} pro Tag
+хватит на десятки лет	lasts decades	вистачить на десятки років	reicht für Jahrzehnte
+хватит ≈ на {v} лет	lasts ≈ {v} years	вистачить ≈ на {v} років	reicht ≈ {v} Jahre
+почти не пишется	barely written to	майже не записується	kaum beschrieben
+износ меньше 1%	under 1% worn	знос менше 1%	unter 1 % verschlissen
+Сделай копию важных файлов: при таком темпе диск скоро выработает ресурс	Back up your important files: at this pace the drive wears out soon	Зроби копію важливих файлів: за такого темпу диск скоро вичерпає ресурс	Sichere wichtige Dateien: bei diesem Tempo ist das Laufwerk bald verschlissen

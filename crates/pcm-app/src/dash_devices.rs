@@ -1114,6 +1114,9 @@ fn drives(p: &Painter, r: Rect, d: &Data, sc: &Scale) {
         if let Some(w) = x.written {
             parts.push(trf("записано {v}", &[("v", fmt_tb(w))]));
         }
+        if let Some(l) = crate::dash_health::ssd_life(x) {
+            parts.push(crate::dash_health::ssd_text(&l));
+        }
         if x.critical > 0 {
             parts.push(tr("есть предупреждения"));
         }

@@ -47,6 +47,9 @@ pub struct Drive {
     pub spare_min: u8,
     pub wear: u8,
     pub written: Option<u64>,
+    /// Power-on hours.
+    #[serde(default)]
+    pub hours: Option<u64>,
 }
 
 /// A program in the PC Monitor window's process list.
@@ -1446,6 +1449,7 @@ pub fn sample_data() -> Data {
             wear: 3,
             written: Some(38_900_000_000_000),
             model: "Samsung SSD 980 1TB".into(),
+            hours: Some(4100),
         }],
         fans: vec![1450.0, 820.0],
         sensors_online: true,

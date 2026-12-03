@@ -316,6 +316,7 @@ fn run(shared: Arc<Shared>) {
                     spare_min: d.spare_min.unwrap_or(0),
                     wear: d.wear,
                     written: d.written,
+                    hours: d.hours,
                 })
                 .collect(),
             fans: s.fans.iter().take(3).map(|f| f.rpm).collect(),

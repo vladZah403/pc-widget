@@ -330,6 +330,7 @@ mod tests {
                 wear: 92,
                 written: None,
                 model: String::new(),
+                hours: None,
             }],
             ..Data::default()
         };

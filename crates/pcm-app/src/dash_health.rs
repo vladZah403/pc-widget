@@ -68,6 +68,49 @@ struct Row {
     link: Option<(String, &'static str)>,
 }
 
+/// ssd.tsv: each drive's first reading PC Monitor saw (pcm_core::ssd).
+static SSD_RECORDS: Mutex<Option<String>> = Mutex::new(None);
+
+/// How fast `x` is written and how long it lasts at that pace; its first
+/// reading is noted the first time it is seen.
+pub fn ssd_life(x: &pcm_render::widget::Drive) -> Option<pcm_core::ssd::Life> {
+    use pcm_core::ssd;
+    let written = x.written?;
+    let today = pcm_core::driver::age_days((1970, 1, 1), &pcm_win::system::local_time())?;
+    let key = if x.model.is_empty() { x.letters.join(" ") } else { x.model.clone() };
+    let file = crate::widget_win::data_dir().join("ssd.tsv");
+    let mut records = SSD_RECORDS.lock().ok()?;
+    let text = records.get_or_insert_with(|| std::fs::read_to_string(&file).unwrap_or_default());
+    if let Some(new) = ssd::remember(text, &key, today, written) {
+        let _ = std::fs::write(&file, &new);
+        *text = new;
+    }
+    ssd::life(written, x.wear, x.hours, ssd::first_reading(text, &key), today)
+}
+
+/// "25 ГБ" / "1,2 ТБ" (decimal, as drives count).
+fn per_day_text(bytes: f64) -> String {
+    if bytes >= 1e12 {
+        trf("{v} ТБ", &[("v", dec(format!("{:.1}", bytes / 1e12)))])
+    } else if bytes >= 1e9 {
+        trf("{v} ГБ", &[("v", format!("{:.0}", bytes / 1e9))])
+    } else {
+        trf("{v} МБ", &[("v", format!("{:.0}", bytes / 1e6))])
+    }
+}
+
+/// "≈ 25 ГБ в день · хватит ≈ на 30 лет"
+pub fn ssd_text(l: &pcm_core::ssd::Life) -> String {
+    let pace = trf("{v} в день", &[("v", per_day_text(l.per_day))]);
+    let pace = if l.measured { pace } else { format!("≈ {pace}") };
+    match l.years_left {
+        Some(y) if y >= pcm_core::ssd::YEARS_MAX => format!("{pace} · {}", tr("хватит на десятки лет")),
+        Some(y) => format!("{pace} · {}", trf("хватит ≈ на {v} лет", &[("v", format!("{y:.0}"))])),
+        None if l.per_day < 1e8 => tr("почти не пишется"),
+        None => format!("{pace} · {}", tr("износ меньше 1%")),
+    }
+}
+
 /// The graphics drivers, read once (the registry; they change with a
 /// driver install, which a restart of the window picks up).
 fn drivers() -> &'static [pcm_win::gpu_driver::Driver] {
@@ -200,6 +243,32 @@ fn rows(d: &Data) -> Vec<Row> {
                 Level::Look => Some(tr("Сделай копию важных файлов")),
                 Level::Bad => Some(tr("Скопируй важное и замени диск")),
             },
+            link: None,
+        });
+    }
+    // the SSD's pace: the most written drive with a count
+    if let Some((x, l)) = d
+        .drives
+        .iter()
+        .filter_map(|x| Some((x, ssd_life(x)?)))
+        .max_by(|a, b| a.1.per_day.total_cmp(&b.1.per_day))
+    {
+        let level = match l.years_left {
+            Some(y) if y < 1.0 => Level::Bad,
+            Some(y) if y < 3.0 => Level::Look,
+            _ => Level::Good,
+        };
+        let name = if x.letters.is_empty() {
+            tr("Ресурс SSD")
+        } else {
+            trf("Ресурс SSD {d}", &[("d", x.letters.join(" "))])
+        };
+        out.push(Row {
+            name,
+            level,
+            detail: ssd_text(&l),
+            tip: (level != Level::Good)
+                .then(|| tr("Сделай копию важных файлов: при таком темпе диск скоро выработает ресурс")),
             link: None,
         });
     }

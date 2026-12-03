@@ -19,6 +19,7 @@ pub mod sensors;
 pub mod session;
 pub mod smbios;
 pub mod span;
+pub mod ssd;
 pub mod throttle;
 pub mod update;
 pub mod week;
