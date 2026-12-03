@@ -1905,7 +1905,7 @@ impl App {
         const ALERTS: usize = 5;
         const PANEL: usize = 6;
         const TRAY: usize = 60;
-        const THEME: usize = 10;
+        const THEME: usize = 100; // apart from the single commands (11, 12)
         const SIZE: usize = 20;
         const ALPHA: usize = 30;
         const GAMES: usize = 40;
