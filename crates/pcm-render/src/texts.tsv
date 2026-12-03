@@ -719,3 +719,8 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 Удаляется насовсем, без корзины. Файлы, занятые программами, останутся.	Deleted for good, not to the Recycle Bin. Files programs are using stay.	Видаляється назовсім, без кошика. Файли, зайняті програмами, залишаться.	Endgültig gelöscht, nicht in den Papierkorb. Von Programmen benutzte Dateien bleiben.
 Очистить	Clean up	Очистити	Aufräumen
 Отмена	Cancel	Скасувати	Abbrechen
+Драйвер видеокарты	Graphics driver	Драйвер відеокарти	Grafiktreiber
+Драйвер	Driver	Драйвер	Treiber
+Свежий драйвер {maker}	The latest {maker} driver	Свіжий драйвер {maker}	Aktueller {maker}-Treiber
+Нет драйвера видеокарты: игры будут тормозить. Поставь его с сайта производителя	No graphics driver: games will stutter. Install it from the maker's site	Немає драйвера відеокарти: ігри гальмуватимуть. Встанови його з сайту виробника	Kein Grafiktreiber: Spiele werden ruckeln. Installiere ihn von der Website des Herstellers
+Драйвер старше года: в новых версиях исправления и прирост в играх	The driver is over a year old: newer ones bring fixes and more FPS in games	Драйвер старший за рік: у нових версіях виправлення й приріст в іграх	Der Treiber ist über ein Jahr alt: neuere bringen Korrekturen und mehr FPS

@@ -1007,6 +1007,11 @@ fn gpu(p: &Painter, r: Rect, d: &Data, sc: &Scale) {
         (Some(u), _) => kv(p, x0, x1, y, "VRAM", &mb(u), pal().text),
         _ => {}
     }
+    // the driver: its version and date
+    if let Some(dr) = crate::dash_health::gpu_driver(d) {
+        let y = if d.vram_used_mb.is_some() { y + 40.0 } else { y };
+        kv(p, x0, x1, y, &tr("Драйвер"), &crate::dash_health::driver_text(dr), pal().text);
+    }
     // the last minute of its load
     let spark = Rect::from_min_max(
         pos2(r.left() + 18.0, r.bottom() - 54.0),

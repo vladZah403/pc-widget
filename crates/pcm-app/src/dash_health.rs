@@ -14,7 +14,7 @@ use pcm_core::health::{self, Level, Trouble};
 use pcm_render::format::{dec, fmt_disk, tr, trf};
 use pcm_render::widget::Data;
 
-use crate::dash_home::{bold, fit, pal, panel, text_font};
+use crate::dash_home::{bold, fit, link, pal, panel, text_font};
 use crate::dash_kit::button_at;
 
 /// Windows' events of 30 days, read on a thread once per hour.
@@ -64,6 +64,53 @@ struct Row {
     level: Level,
     detail: String,
     tip: Option<String>,
+    /// A link on the tip's line: its text and the page.
+    link: Option<(String, &'static str)>,
+}
+
+/// The graphics drivers, read once (the registry; they change with a
+/// driver install, which a restart of the window picks up).
+fn drivers() -> &'static [pcm_win::gpu_driver::Driver] {
+    static LIST: std::sync::OnceLock<Vec<pcm_win::gpu_driver::Driver>> = std::sync::OnceLock::new();
+    LIST.get_or_init(pcm_win::gpu_driver::installed)
+}
+
+/// The driver of the card the widget shows (by name), else the first
+/// maker's one.
+pub fn gpu_driver(d: &Data) -> Option<&'static pcm_win::gpu_driver::Driver> {
+    let list = drivers();
+    let shown = d.gpu_name.as_deref().unwrap_or("").to_lowercase();
+    list.iter()
+        .find(|dr| !shown.is_empty() && dr.name.to_lowercase() == shown)
+        .or_else(|| list.iter().find(|dr| !pcm_core::driver::is_basic(&dr.name)))
+        .or_else(|| list.first())
+}
+
+/// "AMD 31.0.21924.61 · 11.12.2025" (NVIDIA's own number for NVIDIA).
+pub fn driver_text(dr: &pcm_win::gpu_driver::Driver) -> String {
+    use pcm_core::driver;
+    let maker = driver::vendor(&dr.provider, &dr.name).map(|v| v.0);
+    let version = match maker {
+        Some("NVIDIA") => driver::nvidia_version(&dr.version).unwrap_or_else(|| dr.version.clone()),
+        _ => dr.version.clone(),
+    };
+    let date = driver::parse_date(&dr.date).map(|(y, m, d)| format!("{d:02}.{m:02}.{y}"));
+    match date {
+        Some(date) => format!("{version} · {date}"),
+        None => version,
+    }
+}
+
+/// One of the makers' driver pages in the browser (never another address).
+fn open_site(url: &'static str) {
+    if pcm_win::system::is_admin() {
+        // not as admin: Explorer opens it as the user
+        let windir =
+            pcm_win::autostart::system32().parent().map(std::path::Path::to_path_buf).unwrap_or_default();
+        let _ = std::process::Command::new(windir.join("explorer.exe")).arg(url).spawn();
+    } else {
+        pcm_win::autostart::open(url);
+    }
 }
 
 fn level_color(l: Level) -> Color32 {
@@ -97,6 +144,29 @@ fn rows(d: &Data) -> Vec<Row> {
             detail: trf("до {t}°C", &[("t", format!("{t:.0}"))]),
             tip: (level != Level::Good)
                 .then(|| tr("Почисти систему охлаждения от пыли; ноутбук ставь на твёрдую поверхность")),
+            link: None,
+        });
+    }
+    // the graphics driver: installed, and not too old
+    if let Some(dr) = gpu_driver(d) {
+        use pcm_core::driver;
+        let site = driver::vendor(&dr.provider, &dr.name);
+        let today = pcm_win::system::local_time();
+        let age = driver::parse_date(&dr.date).and_then(|date| driver::age_days(date, &today));
+        let (level, tip) = if driver::is_basic(&dr.name) {
+            (
+                Level::Bad,
+                Some(tr("Нет драйвера видеокарты: игры будут тормозить. Поставь его с сайта производителя")),
+            )
+        } else if age.is_some_and(|a| a > driver::OLD_DAYS) {
+            (Level::Look, Some(tr("Драйвер старше года: в новых версиях исправления и прирост в играх")))
+        } else {
+            (Level::Good, None)
+        };
+        let link =
+            site.map(|(maker, url)| (trf("Свежий драйвер {maker}", &[("maker", maker.to_string())]), url));
+        out.push(Row {
+            name: tr("Драйвер видеокарты"), level, detail: driver_text(dr), tip, link
         });
     }
     if let Some(w) = d.battery_wear {
@@ -110,6 +180,7 @@ fn rows(d: &Data) -> Vec<Row> {
                 Level::Look => Some(tr("Батарея стареет: не держи её всё время на 100% и в жаре")),
                 Level::Bad => Some(tr("Пора подумать о замене батареи")),
             },
+            link: None,
         });
     }
     // drives: the worst SSD
@@ -129,6 +200,7 @@ fn rows(d: &Data) -> Vec<Row> {
                 Level::Look => Some(tr("Сделай копию важных файлов")),
                 Level::Bad => Some(tr("Скопируй важное и замени диск")),
             },
+            link: None,
         });
     }
     let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
@@ -141,6 +213,7 @@ fn rows(d: &Data) -> Vec<Row> {
             level,
             detail: trf("свободно {v} ({p}%)", &[("v", fmt_disk(free, *total)), ("p", format!("{pct:.0}"))]),
             tip: (level != Level::Good).then(|| tr("Освободи место: ниже есть «Что занимает диск»")),
+            link: None,
         });
     }
     match read_events() {
@@ -163,6 +236,7 @@ fn rows(d: &Data) -> Vec<Row> {
                 level,
                 detail: if parts.is_empty() { tr("не было") } else { parts.join(", ") },
                 tip: (level != Level::Good).then(|| tr("Подробности — в «Истории» → «События Windows»")),
+                link: None,
             });
         }
         None => out.push(Row {
@@ -170,6 +244,7 @@ fn rows(d: &Data) -> Vec<Row> {
             level: Level::Good,
             detail: tr("смотрю журнал…"),
             tip: None,
+            link: None,
         }),
     }
     if d.ram_total > 0 {
@@ -180,6 +255,7 @@ fn rows(d: &Data) -> Vec<Row> {
             level,
             detail: trf("{v} ГБ", &[("v", dec(format!("{gb:.0}")))]),
             tip: (level != Level::Good).then(|| tr("Для игр мало: комфортно от 16 ГБ")),
+            link: None,
         });
     }
     let days = d.uptime_s as f32 / 86400.0;
@@ -193,6 +269,7 @@ fn rows(d: &Data) -> Vec<Row> {
             trf("{n} дн. назад", &[("n", format!("{days:.0}"))])
         },
         tip: (level != Level::Good).then(|| tr("Перезагрузи ПК: обновления и драйверы ждут этого")),
+        link: None,
     });
     out
 }
@@ -342,7 +419,8 @@ pub fn card(ui: &mut Ui, w: f32, d: &Data) {
             );
         }
         let lc = level_color(row.level);
-        let cy = if row.tip.is_some() { y + 15.0 } else { y + row_h / 2.0 };
+        let two = row.tip.is_some() || row.link.is_some();
+        let cy = if two { y + 15.0 } else { y + row_h / 2.0 };
         p.circle_filled(pos2(x0 + 4.0, cy), 4.5, lc);
         p.text(pos2(x0 + 16.0, cy), Align2::LEFT_CENTER, &row.name, bold(13.0), pal().text);
         let detail_room = (x1 - x0) * 0.55;
@@ -353,11 +431,18 @@ pub fn card(ui: &mut Ui, w: f32, d: &Data) {
             text_font(12.5),
             if row.level == Level::Good { pal().dim } else { lc },
         );
+        let mut link_w = 0.0;
+        if let Some((text, url)) = &row.link {
+            link_w = p.layout_no_wrap(text.clone(), text_font(12.5), pal().accent).size().x + 16.0;
+            if link(ui, pos2(x1, y + 33.0), Align2::RIGHT_CENTER, text, &format!("health-link-{k}")) {
+                open_site(url);
+            }
+        }
         if let Some(tip) = &row.tip {
             p.text(
                 pos2(x0 + 16.0, y + 33.0),
                 Align2::LEFT_CENTER,
-                fit(&p, tip, &text_font(12.0), x1 - x0 - 16.0),
+                fit(&p, tip, &text_font(12.0), x1 - x0 - 16.0 - link_w),
                 text_font(12.0),
                 pal().faint,
             );

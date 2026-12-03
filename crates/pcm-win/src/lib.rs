@@ -14,6 +14,7 @@ pub mod display;
 pub mod eventlog;
 pub mod frames;
 pub mod gpu;
+pub mod gpu_driver;
 pub mod http;
 pub mod icons;
 pub mod memory;
