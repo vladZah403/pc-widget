@@ -971,9 +971,6 @@ fn widget(ui: &mut Ui, c: &mut Config, env: &mut Env) {
             sep(ui);
             ui.add_space(12.0);
             ui.horizontal(|ui| {
-                if small_button(ui, &tr("Обычная форма"), false, "shape") {
-                    env.action = Some(FromDashboard::ResetShape);
-                }
                 if small_button(ui, &tr("В правый верхний угол"), false, "corner") {
                     env.action = Some(FromDashboard::ResetPosition);
                 }

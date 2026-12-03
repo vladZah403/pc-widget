@@ -8,10 +8,7 @@ fn main() {
     let mut fonts = Fonts::system();
     let d = sample_data();
     let views = [
-        ("full-100", View::default()),
-        ("full-150", View { scale: 1.5, ..View::default() }),
-        ("compact-100", View { compact: true, ..View::default() }),
-        ("wide-100", View { width: 792.0, ..View::default() }),
+        ("gauges", View { look: WidgetLook::Gauges, ..View::default() }),
         ("cards-dark", View { look: WidgetLook::Cards, ..View::default() }),
         ("cards-light", View { look: WidgetLook::Cards, light: true, ..View::default() }),
         ("cards-compact", View { look: WidgetLook::Cards, compact: true, ..View::default() }),

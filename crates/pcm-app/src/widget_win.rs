@@ -15,7 +15,7 @@ use pcm_render::overlay::Look;
 use pcm_render::text::Fonts;
 use pcm_render::theme::{DARK_INK, LIGHT_INK, Rgb, Theme, hex};
 use pcm_render::widget::{
-    BoxPx, Boxes, Data, Edge, GRIP, Renderer, TAB_H, TAB_W, UpdateState, View, WidgetLook, alert_card_with,
+    BoxPx, Boxes, Data, Renderer, TAB_H, TAB_W, UpdateState, View, WidgetLook, alert_card_with,
     hover_card_with, side_tab,
 };
 use windows_sys::Win32::Foundation::*;
@@ -48,7 +48,6 @@ use crate::updater::{self, Checker, Stage, Updater, WM_APP_UPDATE};
 use pcm_render::format::{dec, fmt_mem, fmt_speed, tr, trf};
 
 /// The right and bottom edges are this wide for dragging the shape (logical px).
-const EDGE: f32 = 6.0;
 /// A dragged widget sticks this far from a screen edge, within this reach.
 const SNAP_GAP: i32 = 10;
 const SNAP_REACH: i32 = 16;
@@ -258,8 +257,6 @@ struct TabState {
 enum Press {
     /// Pressed on something clickable or the body; may become a move.
     Body { x: i32, y: i32 },
-    /// Dragging an edge or the corner: the shape changes.
-    Shape { edge: Edge, corner: bool, x: i32, y: i32, width: u32, stretch: u32 },
 }
 
 struct App {
@@ -275,7 +272,6 @@ struct App {
     mouse_in: bool,
     hover: (f32, f32),
     close_armed: bool,
-    procs_armed: Option<String>,
     press: Option<Press>,
     /// A game or a fullscreen video is in front.
     busy: bool,
@@ -408,51 +404,13 @@ impl App {
         self.mouse_in && inside(b, self.hover.0, self.hover.1)
     }
 
-    /// Which edge of the shape the mouse is on (right, bottom, or the corner).
-    fn edge_at(&self, x: f32, y: f32) -> Option<(Edge, bool)> {
-        let s = self.scale();
-        let (w, h) = (self.size_px.0 as f32, self.size_px.1 as f32);
-        // the cards look has one shape (Ctrl + wheel scales it)
-        if self.cfg.compact || self.cards_look() {
-            return None;
-        }
-        let corner = inside(&self.boxes.grip, x, y) || (x >= w - GRIP * s && y >= h - GRIP * s);
-        if corner {
-            return Some((Edge::Right, true));
-        }
-        if x >= w - EDGE * s {
-            return Some((Edge::Right, false));
-        }
-        if y >= h - EDGE * s {
-            return Some((Edge::Bottom, false));
-        }
-        None
-    }
-
-    /// The cards or the gauges look (a fixed width, light or dark, "›").
-    fn cards_look(&self) -> bool {
-        WidgetLook::from_name(&self.cfg.widget_style).modern()
-    }
-
     fn view(&self) -> View {
-        let shaping = match self.press {
-            Some(Press::Shape { edge, corner, .. }) => Some((edge, corner)),
-            _ => None,
-        };
-        let edge_hover = if self.mouse_in && self.press.is_none() {
-            self.edge_at(self.hover.0, self.hover.1)
-        } else {
-            None
-        };
-        let edge = shaping.or(edge_hover);
         View {
             look: WidgetLook::from_name(&self.cfg.widget_style),
             light: self.cfg.window_light,
             open_hover: self.hover_on(&self.boxes.open),
             theme: self.theme(),
             scale: self.scale(),
-            width: self.cfg.width as f32,
-            stretch: self.cfg.stretch as f32,
             compact: self.cfg.compact,
             hidden: self.cfg.hidden.clone(),
             pinned: self.cfg.pinned,
@@ -464,15 +422,6 @@ impl App {
             } else {
                 None
             },
-            grip: match edge {
-                Some((_, true)) => 2,
-                _ if self.mouse_in => 1,
-                _ => 0,
-            },
-            edge: match edge {
-                Some((e, false)) => Some(e),
-                _ => None,
-            },
         }
     }
 
@@ -481,8 +430,7 @@ impl App {
         if !self.cfg.widget || self.game_hidden || (self.cfg.tucked && self.tab.slide.is_none()) {
             return; // drawn again when it comes back
         }
-        let Some(mut data) = self.data.clone() else { return };
-        data.procs_armed = self.procs_armed.clone();
+        let Some(data) = self.data.clone() else { return };
         let view = self.view();
         let Some(frame) = Renderer::new(&mut self.fonts).render(&data, &view) else { return };
         self.boxes = frame.boxes;
@@ -611,7 +559,7 @@ impl App {
     fn tab_render(&mut self) {
         let cpu = self.data.as_ref().map(|d| d.cpu);
         let docked = self.cfg.tucked;
-        let light = self.cards_look() && self.cfg.window_light;
+        let light = self.cfg.window_light;
         let Some(pm) = side_tab(
             self.tab_scale(),
             self.tab.edge_right,
@@ -1082,7 +1030,7 @@ impl App {
 
     fn update_tray(&mut self) {
         let scale = self.theme().scale();
-        let cards = self.cards_look();
+        let cards = true;
         if let (Some(t), Some(d)) = (&mut self.tray, &self.data) {
             t.set_kinds(&self.cfg.tray);
             t.update(d, &mut self.fonts, &scale, cards);
@@ -1093,9 +1041,6 @@ impl App {
 
     /// Show (or draw again) the card about `of`.
     fn hover_show(&mut self, of: HoverOf) {
-        if !self.cards_look() {
-            return;
-        }
         let first = self.hover_of.as_ref() != Some(&of);
         self.hover_of = Some(of);
         // "больше всего": the process list while the card is up
@@ -1343,11 +1288,6 @@ impl App {
                     pcm_win::processes::end_program(&name, &keep);
                 }
                 FromDashboard::SetConfig(c) => self.apply_settings(*c),
-                FromDashboard::ResetShape => {
-                    (self.cfg.width, self.cfg.stretch) = (config::WIDTH_STD, 0);
-                    self.save();
-                    self.present();
-                }
                 FromDashboard::ResetPosition => self.reset_position(),
                 FromDashboard::SaveProfile => {
                     let name = self.cfg.profile.clone();
@@ -1915,29 +1855,9 @@ impl App {
             self.cfg.pinned = !self.cfg.pinned;
             self.apply_pin();
             self.save();
-        } else if let Some((name, _)) = b.procs.iter().find(|(_, bx)| inside(bx, x, y)) {
-            if self.procs_armed.as_deref() == Some(name.as_str()) {
-                let pids = self.shared.pids.lock().map(|p| p.clone()).unwrap_or_default();
-                let ended = pcm_win::processes::end_program(name, &pids);
-                self.procs_armed = None;
-                let _ = ended;
-            } else {
-                self.procs_armed = Some(name.clone());
-                unsafe { SetTimer(self.hwnd, TIMER_DISARM, 3000, None) };
-            }
-        } else if inside(&b.update, x, y) {
-            self.update_clicked();
-        } else if inside(&b.open, x, y) || (self.cards_look() && b.rows.iter().any(|(_, r)| inside(r, x, y)))
-        {
-            // the cards look: "›" or a reading opens the PC Monitor window
+        } else if inside(&b.open, x, y) || b.rows.iter().any(|(_, r)| inside(r, x, y)) {
+            // "›" or a reading opens the PC Monitor window
             self.open_dashboard(None);
-        } else if inside(&b.hero, x, y) {
-            let open = !self.shared.want_procs.load(Ordering::Relaxed);
-            self.shared.want_procs.store(open, Ordering::Relaxed);
-            self.procs_armed = None;
-            if let Some(d) = &mut self.data {
-                d.procs = open.then(Vec::new); // "собираю данные…" until the next sample
-            }
         }
         self.present();
     }
@@ -2249,21 +2169,6 @@ impl App {
         self.present();
     }
 
-    fn change_shape(&mut self, mx: i32, my: i32) {
-        let Some(Press::Shape { edge, corner, x, y, width, stretch }) = self.press else { return };
-        let s = self.scale();
-        if corner || edge == Edge::Right {
-            let w = width as f32 + (mx - x) as f32 / s;
-            self.cfg.width =
-                (w.round() as i64).clamp(config::WIDTH_STD as i64, config::WIDTH_MAX as i64) as u32;
-        }
-        if corner || edge == Edge::Bottom {
-            let st = stretch as f32 + (my - y) as f32 / s;
-            self.cfg.stretch = (st.round() as i64).clamp(0, config::STRETCH_MAX as i64) as u32;
-        }
-        self.present();
-    }
-
     /// While the window is dragged: stick to the edges of the monitor's work
     /// area (Shift turns it off).
     fn snap(&self, r: &mut RECT) {
@@ -2346,11 +2251,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
                         a.press = None;
                         return true;
                     }
-                    Some(Press::Shape { .. }) => {
-                        let mut pt = POINT { x, y };
-                        unsafe { ClientToScreen(hwnd, &mut pt) };
-                        a.change_shape(pt.x, pt.y);
-                    }
                     _ => a.present(),
                 }
                 false
@@ -2376,19 +2276,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_LBUTTONDOWN => {
             let (x, y) = lparam_xy(lp);
             with_app(|a| {
-                let mut pt = POINT { x, y };
-                unsafe { ClientToScreen(hwnd, &mut pt) };
-                a.press = Some(match a.edge_at(x as f32, y as f32) {
-                    Some((edge, corner)) => Press::Shape {
-                        edge,
-                        corner,
-                        x: pt.x,
-                        y: pt.y,
-                        width: a.cfg.width,
-                        stretch: a.cfg.stretch,
-                    },
-                    None => Press::Body { x, y },
-                });
+                a.press = Some(Press::Body { x, y });
                 unsafe { SetCapture(hwnd) };
             });
             0
@@ -2398,26 +2286,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             with_app(|a| {
                 let press = a.press.take();
                 unsafe { ReleaseCapture() };
-                match press {
-                    Some(Press::Body { .. }) => a.click(x as f32, y as f32),
-                    Some(Press::Shape { .. }) => {
-                        a.save();
-                        a.present();
-                    }
-                    None => {}
-                }
-            });
-            0
-        }
-        WM_LBUTTONDBLCLK => {
-            // a double click on the corner: back to the standard shape
-            let (x, y) = lparam_xy(lp);
-            with_app(|a| {
-                if a.edge_at(x as f32, y as f32).is_some_and(|(_, corner)| corner) {
-                    a.cfg.width = config::WIDTH_STD;
-                    a.cfg.stretch = 0;
-                    a.save();
-                    a.present();
+                if let Some(Press::Body { .. }) = press {
+                    a.click(x as f32, y as f32);
                 }
             });
             0
@@ -2442,25 +2312,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             0
         }
         WM_SETCURSOR => {
-            let cursor = with_app(|a| {
-                if !a.mouse_in {
-                    return IDC_ARROW;
-                }
-                let (x, y) = a.hover;
-                match a.press {
-                    Some(Press::Shape { corner: true, .. }) => IDC_SIZENWSE,
-                    Some(Press::Shape { edge: Edge::Right, .. }) => IDC_SIZEWE,
-                    Some(Press::Shape { edge: Edge::Bottom, .. }) => IDC_SIZENS,
-                    _ => match a.edge_at(x, y) {
-                        Some((_, true)) => IDC_SIZENWSE,
-                        Some((Edge::Right, _)) => IDC_SIZEWE,
-                        Some((Edge::Bottom, _)) => IDC_SIZENS,
-                        None => IDC_ARROW,
-                    },
-                }
-            })
-            .unwrap_or(IDC_ARROW);
-            unsafe { SetCursor(LoadCursorW(null_mut(), cursor)) };
+            unsafe { SetCursor(LoadCursorW(null_mut(), IDC_ARROW)) };
             1
         }
         WM_MOVING => {
@@ -2593,7 +2445,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             with_app(|a| {
                 unsafe { KillTimer(hwnd, TIMER_DISARM) };
                 a.close_armed = false;
-                a.procs_armed = None;
                 a.present();
             });
             0
@@ -3052,7 +2903,6 @@ pub fn run(report: Option<String>, open: Option<usize>) -> i32 {
                 mouse_in: false,
                 hover: (0.0, 0.0),
                 close_armed: false,
-                procs_armed: None,
                 press: None,
                 busy: false,
                 game_hidden: false,
@@ -3164,8 +3014,6 @@ pub fn png(path: &str) -> i32 {
         light: cfg.window_light,
         theme,
         scale: cfg.size as f32 / 100.0,
-        width: cfg.width as f32,
-        stretch: cfg.stretch as f32,
         compact: cfg.compact,
         hidden: cfg.hidden.clone(),
         pinned: cfg.pinned,

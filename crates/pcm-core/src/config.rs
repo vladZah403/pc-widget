@@ -12,9 +12,6 @@ pub const WINDOW_ZOOM_MAX: f32 = 2.0;
 pub const SIZE_MIN: u32 = 80;
 pub const SIZE_MAX: u32 = 200;
 pub const SIZE_STEP: u32 = 5;
-pub const WIDTH_STD: u32 = 264;
-pub const WIDTH_MAX: u32 = 900;
-pub const STRETCH_MAX: u32 = 600;
 pub const THEMES: &[&str] = &["heat", "neon", "ice", "custom"];
 pub const IN_GAMES: &[&str] = &["hide", "dim", "off"];
 /// Corners of the game window for the FPS panel: top-left, top-right, bottom-left, bottom-right.
@@ -64,7 +61,7 @@ pub const LANGS: &[&str] = &["auto", "ru", "en", "uk", "de"];
 pub const PROFILES: &[&str] = &["work", "game"];
 
 /// The widget's looks (`widget_style`).
-pub const WIDGET_STYLES: [&str; 3] = ["cards", "gauges", "classic"];
+pub const WIDGET_STYLES: [&str; 2] = ["cards", "gauges"];
 
 /// What a profile remembers (1.8's PROFILE_KEYS).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -73,8 +70,6 @@ pub struct ProfileView {
     pub compact: bool,
     pub hidden: Vec<String>,
     pub size: u32,
-    pub width: u32,
-    pub stretch: u32,
     pub theme: String,
     pub alpha: f32,
     pub taskbar: Option<bool>,
@@ -124,12 +119,9 @@ pub struct Config {
     pub custom_colors: [String; 2],
     /// Widget size in % (80..200, steps of 5).
     pub size: u32,
-    /// Logical width (264 = standard; wider makes columns).
-    pub width: u32,
-    /// Extra height for the graphs.
-    pub stretch: u32,
     pub compact: bool,
-    /// "cards" (the concept: rings and lines, dark or light) or "classic" (1.8).
+    /// "cards" (rings and lines, dark or light) or "gauges" (round dials);
+    /// 1.8's "classic" went in 2.1 and reads as "cards".
     pub widget_style: String,
     /// Lives on the desktop (survives Win+D, below other windows).
     pub pinned: bool,
@@ -234,8 +226,6 @@ impl Default for Config {
             theme: "heat".into(),
             custom_colors: ["#2ec4b6".into(), "#e8445a".into()],
             size: 100,
-            width: WIDTH_STD,
-            stretch: 0,
             compact: false,
             widget_style: "cards".into(),
             pinned: true,
@@ -345,8 +335,6 @@ impl Config {
             }
         }
         self.size = ((self.size.clamp(SIZE_MIN, SIZE_MAX) + SIZE_STEP / 2) / SIZE_STEP) * SIZE_STEP;
-        self.width = self.width.clamp(WIDTH_STD, WIDTH_MAX);
-        self.stretch = self.stretch.min(STRETCH_MAX);
         self.alpha = if self.alpha.is_finite() { self.alpha.clamp(0.3, 1.0) } else { 1.0 };
         self.window_zoom = if self.window_zoom.is_finite() {
             self.window_zoom.clamp(WINDOW_ZOOM_MIN, WINDOW_ZOOM_MAX)
@@ -486,8 +474,6 @@ impl Config {
             compact: self.compact,
             hidden: self.hidden.clone(),
             size: self.size,
-            width: self.width,
-            stretch: self.stretch,
             theme: self.theme.clone(),
             alpha: self.alpha,
             taskbar: self.taskbar,
@@ -500,8 +486,6 @@ impl Config {
         self.compact = v.compact;
         self.hidden = v.hidden.clone();
         self.size = v.size;
-        self.width = v.width;
-        self.stretch = v.stretch;
         self.theme = v.theme.clone();
         self.alpha = v.alpha;
         self.taskbar = v.taskbar;
@@ -541,8 +525,8 @@ impl Config {
     pub fn from_1_8_json(text: &str) -> Option<Config> {
         let v: serde_json::Value = serde_json::from_str(text).ok()?;
         let o = v.as_object()?;
-        // 1.8 always showed it, and in its own look
-        let mut c = Config { widget: true, widget_style: "classic".into(), ..Config::default() };
+        // 1.8 always showed it (its own look went in 2.1: the cards)
+        let mut c = Config { widget: true, ..Config::default() };
         let b = |k: &str| o.get(k).and_then(|x| x.as_bool());
         let n = |k: &str| o.get(k).and_then(|x| x.as_f64());
         let s = |k: &str| o.get(k).and_then(|x| x.as_str()).map(str::to_string);
@@ -559,7 +543,7 @@ impl Config {
             topmost: b, pinned: b, alerts: b, compact: b, run_as_admin: b, check_updates: b, fps: b,
             fps_panel: b, auto_game: b, quiet_games: b, tucked: b,
             theme: s, ping_host: s, lang: s, in_games: s, fps_corner: s, profile: s, update_seen: s,
-            alert_temp: u, alert_ram: u, alert_battery: u, alert_disk: u, size: u, width: u, stretch: u,
+            alert_temp: u, alert_ram: u, alert_battery: u, alert_disk: u, size: u,
             fps_size: u,
         );
         if let Some(a) = n("alpha") {
@@ -649,7 +633,12 @@ mod tests {
         );
         assert_eq!((c.x, c.y), (None, None), "half a position is no position");
         assert_eq!(c.theme, "heat");
-        assert_eq!((c.size, c.width, c.stretch, c.alpha), (135, 264, 600, 1.0));
+        assert_eq!((c.size, c.alpha), (135, 1.0));
+        assert_eq!(
+            Config::parse("widget_style = \"classic\"").widget_style,
+            "cards",
+            "1.8's look went in 2.1"
+        );
         assert_eq!(c.custom_colors, ["#2ec4b6".to_string(), "#112233".to_string()]);
         assert_eq!(c.ping_host, "eu.battle.net");
         assert_eq!(Config::parse("size = 999").size, 200);
@@ -684,7 +673,7 @@ mod tests {
         assert!((c.alpha - 0.97).abs() < 1e-6);
         assert_eq!(c.custom_colors, ["#00ffff".to_string(), "#0000ff".to_string()]);
         assert_eq!(c.hidden, vec!["uptime".to_string()], "unknown rows dropped");
-        assert_eq!((c.alert_temp, c.size, c.width, c.stretch), (85, 125, 528, 40));
+        assert_eq!((c.alert_temp, c.size, c.widget_style.as_str()), (85, 125, "cards"));
         assert_eq!((c.ping_host.as_str(), c.in_games.as_str()), ("8.8.8.8", "dim"));
         assert_eq!((c.fps_panel, c.fps_corner.as_str(), c.fps_size), (false, "br", 150));
         assert_eq!((c.profile.as_str(), c.update_seen.as_str()), ("game", "1.8.1"));

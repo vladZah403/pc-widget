@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use pcm_render::overlay::{Look, fps_overlay, sample_game, sample_overlay};
 use pcm_render::text::Fonts;
 use pcm_render::theme::Theme;
-use pcm_render::widget::{Edge, Renderer, View, WidgetLook, sample_data};
+use pcm_render::widget::{Renderer, View, WidgetLook, sample_data};
 use tiny_skia::Pixmap;
 
 fn dir() -> PathBuf {
@@ -61,28 +61,8 @@ fn check_pm(name: &str, pm: &Pixmap) {
 }
 
 #[test]
-fn widget_full() {
-    check("widget-full-100", View::default());
-}
-
-#[test]
-fn widget_full_150() {
-    check("widget-full-150", View { scale: 1.5, ..View::default() });
-}
-
-#[test]
-fn widget_compact() {
-    check("widget-compact-100", View { compact: true, ..View::default() });
-}
-
-#[test]
-fn widget_three_columns() {
-    check("widget-wide-100", View { width: 792.0, ..View::default() });
-}
-
-#[test]
 fn widget_cards_look() {
-    let cards = View { look: WidgetLook::Cards, ..View::default() };
+    let cards = View::default();
     check("widget-cards-100", cards.clone());
     check("widget-cards-light-100", View { light: true, ..cards.clone() });
     check("widget-cards-compact-100", View { compact: true, ..cards });
@@ -94,23 +74,6 @@ fn widget_gauges_look() {
     check("widget-gauges-100", gauges.clone());
     check("widget-gauges-light-100", View { light: true, ..gauges.clone() });
     check("widget-gauges-hover-150", View { scale: 1.5, hover_row: Some(2), ..gauges });
-}
-
-#[test]
-fn widget_states() {
-    // pinned, hovered row, armed close, the resize corner and edge line
-    check(
-        "widget-states-100",
-        View {
-            pinned: true,
-            close_armed: true,
-            hover_row: Some(1),
-            grip: 2,
-            edge: Some(Edge::Right),
-            stretch: 120.0,
-            ..View::default()
-        },
-    );
 }
 
 #[test]

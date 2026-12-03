@@ -76,7 +76,6 @@ pub enum FromDashboard {
     /// The settings as the window left them (the widget takes what can be set there).
     SetConfig(Box<pcm_core::config::Config>),
     /// The widget's standard shape / back to the top-right corner / remember the look.
-    ResetShape,
     ResetPosition,
     SaveProfile,
     /// "Запускать вместе с Windows".
