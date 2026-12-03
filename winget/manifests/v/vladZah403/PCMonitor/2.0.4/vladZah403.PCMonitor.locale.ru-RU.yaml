@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.9.0.schema.json
+
+PackageIdentifier: vladZah403.PCMonitor
+PackageVersion: 2.0.4
+PackageLocale: ru-RU
+Publisher: vladZah403
+PublisherUrl: https://github.com/vladZah403
+PublisherSupportUrl: https://github.com/vladZah403/pc-widget/issues
+PackageName: PC Monitor
+PackageUrl: https://vladzah403.github.io/pc-widget/
+License: MIT
+LicenseUrl: https://github.com/vladZah403/pc-widget/blob/main/LICENSE
+ShortDescription: 'Температуры, загрузка и FPS в играх: виджет, трей и окно с историей'
+Description: 'PC Monitor показывает процессор, видеокарту, память, диски, сеть и батарею: виджет на рабочем столе, значки у часов и мини-панель на панели задач. Считает FPS в играх и записывает игровые сессии, хранит историю за 30 дней и предупреждает о перегреве. Обновляется сам, без установки других программ.'
+Tags:
+- монитор
+- температура
+- fps
+- датчики
+- виджет
+ReleaseNotesUrl: https://github.com/vladZah403/pc-widget/blob/main/docs/releases/v2.0.4.md
+ManifestType: locale
+ManifestVersion: 1.9.0

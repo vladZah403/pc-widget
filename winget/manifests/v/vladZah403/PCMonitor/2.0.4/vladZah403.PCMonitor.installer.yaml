@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+
+PackageIdentifier: vladZah403.PCMonitor
+PackageVersion: 2.0.4
+InstallerType: inno
+Scope: user
+InstallModes:
+- interactive
+- silent
+- silentWithProgress
+UpgradeBehavior: install
+ProductCode: '{8F0D6F2A-6C1B-4E9B-9D5E-2B7C3A1F4E11}_is1'
+AppsAndFeaturesEntries:
+- DisplayName: PC Monitor
+  Publisher: vladZah403
+  ProductCode: '{8F0D6F2A-6C1B-4E9B-9D5E-2B7C3A1F4E11}_is1'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/vladZah403/pc-widget/releases/download/v2.0.4/PC-Monitor-Setup.exe
+  InstallerSha256: F7B91BF91C4C2CB7869586140D655F87C2A0186E69339A668FF236934E7CC38D
+ManifestType: installer
+ManifestVersion: 1.9.0

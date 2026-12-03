@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+
+PackageIdentifier: vladZah403.PCMonitor
+PackageVersion: 2.0.4
+PackageLocale: en-US
+Publisher: vladZah403
+PublisherUrl: https://github.com/vladZah403
+PublisherSupportUrl: https://github.com/vladZah403/pc-widget/issues
+PackageName: PC Monitor
+PackageUrl: https://vladzah403.github.io/pc-widget/
+License: MIT
+LicenseUrl: https://github.com/vladZah403/pc-widget/blob/main/LICENSE
+ShortDescription: 'Temperatures, load and in-game FPS: a widget, tray icons and a window with history'
+Description: 'PC Monitor shows the processor, graphics card, memory, drives, network and battery: a desktop widget, icons by the clock and a mini panel on the taskbar. It counts FPS in games and records game sessions, keeps 30 days of history and warns about overheating. It updates itself, with nothing else to install.'
+Moniker: pc-monitor
+Tags:
+- monitor
+- temperature
+- fps
+- sensors
+- widget
+- hardware
+ReleaseNotesUrl: https://github.com/vladZah403/pc-widget/blob/main/docs/releases/v2.0.4.md
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0
