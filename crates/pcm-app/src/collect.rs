@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use pcm_core::drain::Meter;
 use pcm_core::leak::Leaks;
 use pcm_core::link::{Link, Recent};
 use pcm_core::model::{Snapshot, Temp};
@@ -17,6 +18,8 @@ use pcm_render::format::tr;
 use pcm_render::format::{short_cpu_name, short_gpu_name};
 use pcm_render::widget::{Data, Drive, HISTORY_LEN, ProcRow};
 use pcm_win::*;
+
+use crate::dash_drain;
 
 /// What the window and the collector share.
 pub struct Shared {
@@ -39,6 +42,9 @@ pub struct Shared {
     /// The program's own PIDs (it and its helper), never offered for closing.
     pub pids: Mutex<Vec<u32>>,
 }
+
+/// The battery records are written this often while it's used.
+const DRAIN_SAVE_S: u64 = 300;
 
 pub const WM_APP_DATA: u32 = 0x8000 + 2;
 
@@ -156,6 +162,10 @@ fn run(shared: Arc<Shared>) {
     let mut drives = Vec::new();
     let mut battery = None;
     let (mut volumes_t, mut drives_t, mut battery_t) = (None::<Instant>, None::<Instant>, None::<Instant>);
+    // each program's work while the laptop runs on its battery
+    let mut meter = Meter::default();
+    let mut drain = None;
+    let (mut drain_t, mut drain_saved) = (None::<Instant>, None::<Instant>);
     let mut leaks = Leaks::default();
     let (mut leak, mut leak_t) = (None, None::<Instant>);
     let mut gpus = Vec::new();
@@ -251,6 +261,25 @@ fn run(shared: Arc<Shared>) {
         let net_dt = (now_s() - net_at).max(0.5);
         net_at = now_s();
         let game_pid = shared.game_pid.load(Ordering::Relaxed);
+        let unplugged = s.battery.as_ref().filter(|b| !b.on_ac && b.percent.is_some());
+        if let Some(b) = unplugged {
+            if due(drain_t, pcm_core::drain::EVERY_S) {
+                drain_t = Some(now);
+                let gpu_of = |pids: &[u32]| gpu.by_process().map_or(0.0, |g| g.of(pids));
+                let work = meter.look(&procs.sample(), gpu_of, now_s(), threads);
+                if let (Some((dt, work)), Some(today)) = (work, dash_drain::today()) {
+                    drain.get_or_insert_with(dash_drain::load).add(today, dt, work, b.rate_w);
+                    if due(drain_saved, DRAIN_SAVE_S) {
+                        drain.iter().for_each(dash_drain::save);
+                        drain_saved = Some(now);
+                    }
+                }
+            }
+        } else if drain_t.take().is_some() {
+            // plugged in: nothing to count, the last minutes are written
+            meter.stop();
+            drain.take().iter().for_each(dash_drain::save);
+        }
         if due(leak_t, pcm_core::leak::EVERY_S) {
             // not the game: what it loads while it's played is its own business
             let mut skip = shared.pids.lock().map(|p| p.clone()).unwrap_or_default();
@@ -430,5 +459,9 @@ fn run(shared: Arc<Shared>) {
         } else {
             next = now;
         }
+    }
+    // closed while on the battery: the last minutes too
+    if drain_t.is_some() {
+        drain.iter().for_each(dash_drain::save);
     }
 }

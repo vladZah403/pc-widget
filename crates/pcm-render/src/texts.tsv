@@ -788,3 +788,10 @@ Windows спрашивает разрешение администратора�
 {name}: было {from}, стало {to} за {t}, и обратно не отдаёт. Перезапусти программу, когда будет удобно.	{name}: from {from} to {to} in {t}, and it gives nothing back. Restart the program when it suits you.	{name}: було {from}, стало {to} за {t}, і назад не віддає. Перезапусти програму, коли буде зручно.	{name}: von {from} auf {to} in {t}, und nichts kommt zurück. Starte das Programm neu, wenn es passt.
 Перегрев, память, батарея, место на диске, износ SSD и программы, которые копят память	Heat, memory, battery, disk space, SSD wear and programs that keep taking memory	Перегрів, пам'ять, батарея, місце на диску, знос SSD і програми, які накопичують пам'ять	Hitze, Speicher, Akku, Speicherplatz, SSD-Verschleiß und Programme, die Speicher ansammeln
 {h} ч	{h} h	{h} год	{h} Std.
+Что сажает батарею	What drains the battery	Що саджає батарею	Was den Akku leert
+за 7 дней без зарядки: {t}	on battery in 7 days: {t}	за 7 днів без зарядки: {t}	in 7 Tagen im Akkubetrieb: {t}
+ушло {v} Вт·ч	used {v} Wh	пішло {v} Вт·год	verbraucht {v} Wh
+в среднем {v} Вт	{v} W on average	у середньому {v} Вт	im Schnitt {v} W
+Пока мало данных: поработай без зарядки хотя бы 5 минут	Not enough data yet: run on battery for 5 minutes or more	Поки мало даних: попрацюй без зарядки хоча б 5 хвилин	Noch zu wenig Daten: mindestens 5 Minuten im Akkubetrieb arbeiten
+Сама Windows	Windows itself	Сама Windows	Windows selbst
+Доля каждой программы в работе процессора и видеокарты. Экран и сам ноутбук сюда не входят	Each program's share of the processor's and graphics card's work. The screen and the laptop itself aren't counted	Частка кожної програми в роботі процесора та відеокарти. Екран і сам ноутбук сюди не входять	Anteil jedes Programms an der Arbeit von CPU und Grafikkarte. Bildschirm und Laptop selbst zählen nicht mit

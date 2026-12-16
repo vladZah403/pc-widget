@@ -4,6 +4,7 @@
 
 pub mod battery_report;
 pub mod config;
+pub mod drain;
 pub mod driver;
 pub mod frames;
 pub mod gpu_engines;

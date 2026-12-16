@@ -795,7 +795,7 @@ fn disk_use(ui: &mut Ui, w: f32) {
 }
 
 /// A card's head: the icon in its box, the title and a line under it.
-fn head(p: &Painter, r: Rect, glyph: &str, title: &str, sub: &str) {
+pub(crate) fn head(p: &Painter, r: Rect, glyph: &str, title: &str, sub: &str) {
     panel(p, r);
     let ib = Rect::from_min_size(pos2(r.left() + 18.0, r.top() + 16.0), vec2(34.0, 34.0));
     p.rect_filled(ib, 9.0, pal().card_hi);
@@ -896,6 +896,8 @@ pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>, stop_at: f32) {
         crate::dash_speed::card(ui, w);
         ui.add_space(GAP);
         if d.battery.is_some() || std::env::var_os("PCM_BATTERY_MONTHS").is_some() {
+            crate::dash_drain::card(ui, w);
+            ui.add_space(GAP);
             battery_months(ui, w, sc);
             ui.add_space(GAP);
         }
