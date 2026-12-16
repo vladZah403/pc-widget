@@ -12,6 +12,8 @@ pub const MIN_ON_S: f64 = 3600.0;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameTime {
+    /// "civilizationvi"
+    pub program: String,
     /// The window title ("Sid Meier's Civilization VI (DX11)"), or the program.
     pub name: String,
     pub play_s: f64,
@@ -53,7 +55,7 @@ pub fn summarize<'a>(points: &[Point], sessions: impl IntoIterator<Item = &'a Se
             Some(i) => i,
             None => {
                 let name = if s.title.trim().is_empty() { s.game.clone() } else { s.title.clone() };
-                by_game.push((key, GameTime { name, ..GameTime::default() }, 0));
+                by_game.push((key, GameTime { program: s.game.clone(), name, ..GameTime::default() }, 0));
                 by_game.len() - 1
             }
         };

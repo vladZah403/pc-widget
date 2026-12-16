@@ -372,28 +372,8 @@ fn share(img: &egui::ColorImage, r: Rect, ppp: f32) {
         }
         let size = tiny_skia::IntSize::from_wh(w as u32, h as u32)?;
         let pm = tiny_skia::Pixmap::from_vec(px, size)?;
-        let png = pm.encode_png().ok()?;
-        let copied = pcm_win::clipboard::set_image(pm.data(), pm.width(), pm.height(), &png);
         let day = pcm_win::system::local_time().get(..10).unwrap_or("").to_string();
-        let saved = pcm_win::clipboard::pictures_dir().map(|d| d.join("PC Monitor")).and_then(|dir| {
-            std::fs::create_dir_all(&dir).ok()?;
-            let file = dir.join(format!("health-{day}.png"));
-            std::fs::write(&file, &png).ok().map(|_| file)
-        });
-        Some(match (copied, saved) {
-            (true, Some(_)) => {
-                (tr("Картинка скопирована: вставь в чат (Ctrl+V). Файл — в «Изображения\\PC Monitor»."), true)
-            }
-            (true, None) => (tr("Картинка скопирована: вставь в чат (Ctrl+V)."), true),
-            (false, Some(f)) => (
-                trf(
-                    "Не удалось скопировать; картинка сохранена: {file}",
-                    &[("file", f.display().to_string())],
-                ),
-                false,
-            ),
-            (false, None) => (tr("Не удалось сделать картинку."), false),
-        })
+        Some(crate::dash_kit::share_picture(&pm, &format!("health-{day}")))
     })()
     .unwrap_or((tr("Не удалось сделать картинку."), false));
     if let Ok(mut s) = SHARED.lock() {

@@ -1231,32 +1231,9 @@ impl ReportPage {
     fn share(&mut self, sc: &Scale) {
         let mut fonts = pcm_render::text::Fonts::system();
         let Some(pm) = pcm_render::share::share_card(&mut fonts, 2.0, sc, &self.session) else { return };
-        let Ok(png) = pm.encode_png() else { return };
-        // the card is opaque: its premultiplied pixels are the straight ones
-        let copied = pcm_win::clipboard::set_image(pm.data(), pm.width(), pm.height(), &png);
         let name = self.path.file_stem().map_or("session".into(), |n| n.to_string_lossy().into_owned());
-        let saved = pcm_win::clipboard::pictures_dir().map(|d| d.join("PC Monitor")).and_then(|dir| {
-            std::fs::create_dir_all(&dir).ok()?;
-            let file = dir.join(format!("{name}.png"));
-            std::fs::write(&file, &png).ok().map(|_| file)
-        });
-        self.share_note = Some(match (copied, saved) {
-            (true, Some(_)) => (
-                tr("Картинка скопирована: вставь в чат (Ctrl+V). Файл — в «Изображения\\PC Monitor»."),
-                true,
-                Instant::now(),
-            ),
-            (true, None) => (tr("Картинка скопирована: вставь в чат (Ctrl+V)."), true, Instant::now()),
-            (false, Some(f)) => (
-                trf(
-                    "Не удалось скопировать; картинка сохранена: {file}",
-                    &[("file", f.display().to_string())],
-                ),
-                false,
-                Instant::now(),
-            ),
-            (false, None) => (tr("Не удалось сделать картинку."), false, Instant::now()),
-        });
+        let (text, good) = crate::dash_kit::share_picture(&pm, &name);
+        self.share_note = Some((text, good, Instant::now()));
     }
 
     /// "Процессор перегревался и сбрасывал частоту: 3 мин 20 с, Windows урезала его до 70%."

@@ -736,8 +736,11 @@ impl Dashboard {
                 }
             }
             TAB_HISTORY => {
-                let theme = self.feed.lock().unwrap_or_else(|e| e.into_inner()).theme.clone();
-                self.history.ui(ui, theme.as_ref());
+                let (theme, data) = {
+                    let f = self.feed.lock().unwrap_or_else(|e| e.into_inner());
+                    (f.theme.clone(), f.data.clone())
+                };
+                self.history.ui(ui, theme.as_ref(), data.as_ref());
             }
             TAB_GAMES => {
                 let (theme, game_mode, data) = {
@@ -1111,6 +1114,8 @@ pub fn run(tab: usize, offscreen: bool, screenshot: Option<String>, scroll: Opti
             if std::env::var_os("PCM_HISTORY_MONTH").is_some() {
                 d.history.show_month();
             }
+            // and its picture of the month, made but not copied (PCM_MONTH_CARD=1)
+            d.history.month_preview = std::env::var_os("PCM_MONTH_CARD").is_some();
             // and the settings searched (PCM_SETTINGS_SEARCH=text)
             if let Ok(q) = std::env::var("PCM_SETTINGS_SEARCH") {
                 d.settings.search_for(q);

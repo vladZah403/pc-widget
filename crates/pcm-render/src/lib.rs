@@ -12,6 +12,7 @@ pub mod cards;
 pub mod chart;
 pub mod format;
 pub mod logo;
+pub mod month;
 pub mod overlay;
 pub mod report;
 pub mod share;

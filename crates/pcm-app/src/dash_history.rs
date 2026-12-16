@@ -14,10 +14,11 @@ use egui::{Rect, RichText, Sense, pos2, vec2};
 use pcm_core::history::{Column, FILE, History, Point, STEP_S, buckets, to_csv};
 use pcm_render::format::{dec, fmt_speed, tr, trf};
 use pcm_render::theme::Theme;
+use pcm_render::widget::Data;
 
 use crate::dash_home::{bold, fit, icon, pal, panel, rgb, segments, text_font};
 use crate::dash_kit::{
-    GAP, Series, Tile, TimeChart, button, empty_state, grid_cells, stat_tiles, time_chart,
+    GAP, Series, Tile, TimeChart, button, button_at, empty_state, grid_cells, stat_tiles, time_chart,
 };
 
 const RANGES: [(&str, i64); 4] =
@@ -43,6 +44,10 @@ pub struct HistoryTab {
     scrolled: bool,
     /// Windows' events of the last 30 days (read on a thread, at most once a minute).
     events: std::sync::Arc<std::sync::Mutex<Events>>,
+    /// "Итоги месяца": the picture and what became of it.
+    month: Option<(egui::TextureHandle, String, bool)>,
+    /// Test runs: make the picture at the start, without copying it.
+    pub month_preview: bool,
 }
 
 /// The event logs as last read.
@@ -298,6 +303,65 @@ impl HistoryTab {
         self.load();
     }
 
+    /// "Итоги месяца": the last 30 days as a picture, copied and saved.
+    fn make_month(&mut self, ctx: &egui::Context, theme: &Theme, data: Option<&Data>, copy: bool) {
+        use pcm_core::month;
+        use pcm_win::system::{local_time_of, unix_now};
+        let now = unix_now();
+        let Some(points) = self.db.as_ref().and_then(|db| db.range(now - 30 * 86400, now).ok()) else {
+            return;
+        };
+        let dates = month::dates(now, local_time_of);
+        let m = month::summarize(&points, &self.sessions, &dates, local_time_of);
+        let pc = data.map_or(String::new(), |d| {
+            let mut v = vec![d.cpu_name.clone(), d.gpu_name.clone().unwrap_or_default()];
+            if d.ram_total > 0 {
+                let gb = format!("{:.0}", d.ram_total as f64 / (1u64 << 30) as f64);
+                v.push(trf("ОЗУ {v} ГБ", &[("v", gb)]));
+            }
+            v.retain(|x| !x.trim().is_empty());
+            v.join("  ·  ")
+        });
+        let icon = |g: &str| tiny_skia::Pixmap::load_png(crate::session_rec::icon_file(g)).ok();
+        let mut fonts = pcm_render::text::Fonts::system();
+        let Some(pm) = pcm_render::month::month_card(&mut fonts, 2.0, &theme.scale(), &m, &pc, icon) else {
+            return;
+        };
+        let name = format!("month-{}", dates.last().cloned().unwrap_or_default());
+        let (text, good) =
+            if copy { crate::dash_kit::share_picture(&pm, &name) } else { (String::new(), true) };
+        let size = [pm.width() as usize, pm.height() as usize];
+        let img = egui::ColorImage::from_rgba_premultiplied(size, pm.data());
+        self.month = Some((ctx.load_texture("month", img, egui::TextureOptions::LINEAR), text, good));
+    }
+
+    /// The picture just made, under the bar, until it's closed.
+    fn month_shown(&mut self, ui: &mut egui::Ui, w: f32) {
+        let Some((tex, text, good)) = &self.month else { return };
+        let size = tex.size_vec2();
+        let iw = (w - 36.0).min(size.x / 2.0);
+        let ih = iw * size.y / size.x;
+        let (r, _) = ui.allocate_exact_size(vec2(w, ih + 72.0), Sense::hover());
+        let p = ui.painter().clone();
+        panel(&p, r);
+        let b = Rect::from_min_size(pos2(r.right() - 18.0 - 96.0, r.top() + 12.0), vec2(96.0, 30.0));
+        let f = text_font(12.5);
+        p.text(
+            pos2(r.left() + 18.0, b.center().y),
+            egui::Align2::LEFT_CENTER,
+            fit(&p, text, &f, b.left() - r.left() - 34.0),
+            f,
+            if *good { pal().good } else { pal().warn },
+        );
+        let at = Rect::from_min_size(pos2(r.left() + 18.0, r.top() + 54.0), vec2(iw, ih));
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        p.image(tex.id(), at, uv, egui::Color32::WHITE);
+        if button_at(ui, b, &tr("Скрыть"), false, false, "month-hide") {
+            self.month = None;
+        }
+        ui.add_space(GAP);
+    }
+
     /// The period's games: time, sessions and FPS of each, most played first.
     fn games(&self, ui: &mut egui::Ui, w: f32) {
         let from = pcm_win::system::local_time_of(self.span.0);
@@ -392,7 +456,7 @@ impl HistoryTab {
         ]
     }
 
-    pub fn ui(&mut self, ui: &mut egui::Ui, theme: Option<&Theme>) {
+    pub fn ui(&mut self, ui: &mut egui::Ui, theme: Option<&Theme>, data: Option<&Data>) {
         if self.loaded.is_none_or(|t| t.elapsed() >= RELOAD) {
             self.load();
         }
@@ -433,14 +497,23 @@ impl HistoryTab {
             if clicked && !self.points.is_empty() {
                 self.save_csv();
             }
-            ui.painter().text(
-                pos2(b.left() - 14.0, b.center().y),
-                egui::Align2::RIGHT_CENTER,
-                trf("точек: {n}", &[("n", self.points.len().to_string())]),
-                crate::dash_home::text_font(12.5),
-                pal().dim,
-            );
+            let (b, clicked) =
+                button(ui, b.left() - 10.0, bar_r.top(), &tr("Итоги месяца"), false, false, "hist-month");
+            let preview = self.month_preview && self.loaded.is_some();
+            if let Some(theme) = theme.filter(|_| clicked || preview) {
+                self.make_month(ui.ctx(), theme, data, clicked);
+                self.month_preview = false;
+            }
+            // how many points, when there is room for it
+            let n = trf("точек: {n}", &[("n", self.points.len().to_string())]);
+            let f = text_font(12.5);
+            let nw = ui.painter().layout_no_wrap(n.clone(), f.clone(), pal().dim).size().x;
+            if b.left() - 28.0 - nw > bar_r.left() + seg_w {
+                let at = pos2(b.left() - 14.0, b.center().y);
+                ui.painter().text(at, egui::Align2::RIGHT_CENTER, n, f, pal().dim);
+            }
             ui.add_space(14.0);
+            self.month_shown(ui, w);
             if let Some(n) = &self.note {
                 if self.db.is_none() {
                     // nothing recorded yet

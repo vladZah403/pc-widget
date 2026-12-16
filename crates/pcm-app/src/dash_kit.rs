@@ -161,6 +161,32 @@ pub fn dial(
     p.galley(pos2(x + gw + 2.0, top + gh * 0.80 - uh), u, pal().dim);
 }
 
+/// A picture to share: on the clipboard and in Pictures\\PC Monitor\\NAME.png.
+/// Returns what to tell, and whether it went well.
+pub fn share_picture(pm: &tiny_skia::Pixmap, name: &str) -> (String, bool) {
+    let Ok(png) = pm.encode_png() else {
+        return (tr("Не удалось сделать картинку."), false);
+    };
+    // the pictures are opaque: premultiplied = straight
+    let copied = pcm_win::clipboard::set_image(pm.data(), pm.width(), pm.height(), &png);
+    let saved = pcm_win::clipboard::pictures_dir().map(|d| d.join("PC Monitor")).and_then(|dir| {
+        std::fs::create_dir_all(&dir).ok()?;
+        let file = dir.join(format!("{name}.png"));
+        std::fs::write(&file, &png).ok().map(|_| file)
+    });
+    match (copied, saved) {
+        (true, Some(_)) => {
+            (tr("Картинка скопирована: вставь в чат (Ctrl+V). Файл — в «Изображения\\PC Monitor»."), true)
+        }
+        (true, None) => (tr("Картинка скопирована: вставь в чат (Ctrl+V)."), true),
+        (false, Some(f)) => (
+            trf("Не удалось скопировать; картинка сохранена: {file}", &[("file", f.display().to_string())]),
+            false,
+        ),
+        (false, None) => (tr("Не удалось сделать картинку."), false),
+    }
+}
+
 /// The connection to the router in one line: "Wi-Fi 84% · 433 Мбит/с ·
 /// роутер 2 мс", or whose fault a slow ping is; and the line's colour.
 pub fn link_line(l: &Link, host: &str) -> Option<(String, Color32)> {
