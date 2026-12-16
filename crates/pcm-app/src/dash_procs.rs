@@ -41,6 +41,9 @@ pub struct ProcsTab {
     search: String,
     /// Ctrl+F: the search gets the keyboard on the next frame.
     pub focus_search: bool,
+    /// "Автозагрузка" is shown instead of the running programs.
+    pub startup_open: bool,
+    startup: crate::dash_startup::StartupView,
 }
 
 impl ProcsTab {
@@ -53,6 +56,19 @@ impl ProcsTab {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, rows: Option<&Vec<ProcRow>>, sc: Option<&Scale>) {
+        if self.focus_search {
+            self.startup_open = false; // the search is the running programs'
+        }
+        let views = [tr("Работают сейчас"), tr("Автозагрузка")];
+        let open = usize::from(self.startup_open);
+        if let Some(v) = crate::dash_settings::seg(ui, &views, Some(open), "procs-view") {
+            self.startup_open = v == 1;
+        }
+        ui.add_space(GAP);
+        if self.startup_open {
+            self.startup.ui(ui, rows);
+            return;
+        }
         let Some(rows) = rows else {
             ui.label(RichText::new(tr("Собираю список программ…")).color(pal().dim));
             return;

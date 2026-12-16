@@ -686,6 +686,9 @@ impl Dashboard {
         let sub = match tab {
             TAB_HISTORY => "Нагрузка, температуры и сеть: точка каждые 10 секунд, хранится 30 дней",
             TAB_GAMES => "Сессии записываются сами, пока ты играешь: FPS, нагрузка и температуры",
+            TAB_PROCS if self.procs.startup_open => {
+                "Что включается вместе с Windows. Выключенное не удаляется, его можно вернуть"
+            }
             TAB_PROCS => "Программы, которые работают сейчас. «Закрыть» срабатывает со второго нажатия",
             TAB_DEVICES => "Что стоит в этом компьютере и как оно себя чувствует",
             _ => "Виджет, трей, игры, предупреждения и запуск",
@@ -1111,6 +1114,8 @@ pub fn run(tab: usize, offscreen: bool, screenshot: Option<String>, scroll: Opti
             if let Ok(q) = std::env::var("PCM_SETTINGS_SEARCH") {
                 d.settings.search_for(q);
             }
+            // and the programs that start with Windows (PCM_STARTUP=1)
+            d.procs.startup_open = std::env::var_os("PCM_STARTUP").is_some();
             // and a stress test running (PCM_STRESS_RUN=minutes, with the graphics card)
             if let Some(m) = std::env::var("PCM_STRESS_RUN").ok().and_then(|v| v.parse().ok()) {
                 crate::stress::start(m, true, 90.0);

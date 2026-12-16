@@ -28,6 +28,7 @@ mod dash_report;
 mod dash_sessions;
 mod dash_settings;
 mod dash_speed;
+mod dash_startup;
 mod dashboard;
 mod diag;
 mod elevation;
@@ -70,6 +71,9 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == elevation::CLEANUP_ARG) {
         std::process::exit(elevation::cleanup()); // the uninstaller asks
+    }
+    if args.iter().any(|a| a == dash_startup::SET_ARG) {
+        std::process::exit(dash_startup::set_from_args(&args)); // our window asks, with admin rights
     }
     if args.iter().any(|a| a == updater::FINISH_ARG) {
         std::process::exit(updater::finish_update(&args)); // the new version installs itself

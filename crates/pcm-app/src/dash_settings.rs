@@ -355,7 +355,7 @@ fn seg_widths(ui: &Ui, items: &[String]) -> (Vec<f32>, f32) {
 }
 
 /// A segmented switch where the layout puts it; the clicked item.
-fn seg(ui: &mut Ui, items: &[String], selected: Option<usize>, id: &str) -> Option<usize> {
+pub(crate) fn seg(ui: &mut Ui, items: &[String], selected: Option<usize>, id: &str) -> Option<usize> {
     let (widths, total) = seg_widths(ui, items);
     let (outer, _) = ui.allocate_exact_size(vec2(total, 30.0), Sense::hover());
     let active = ui.is_enabled();

@@ -83,16 +83,22 @@ pub fn system32() -> PathBuf {
 /// Program Files from the shell (FOLDERID_ProgramFiles): %ProgramFiles%
 /// could be faked by whoever starts us.
 pub fn program_files() -> PathBuf {
+    use windows_sys::Win32::UI::Shell::FOLDERID_ProgramFiles;
+    known_folder(&FOLDERID_ProgramFiles).unwrap_or_else(|| PathBuf::from(r"C:\Program Files"))
+}
+
+/// One of Windows' own folders (FOLDERID_...).
+pub(crate) fn known_folder(id: &windows_sys::core::GUID) -> Option<PathBuf> {
     use windows_sys::Win32::System::Com::CoTaskMemFree;
-    use windows_sys::Win32::UI::Shell::{FOLDERID_ProgramFiles, SHGetKnownFolderPath};
+    use windows_sys::Win32::UI::Shell::SHGetKnownFolderPath;
     unsafe {
         let mut p: *mut u16 = null_mut();
-        let hr = SHGetKnownFolderPath(&FOLDERID_ProgramFiles, 0, null_mut(), &mut p);
+        let hr = SHGetKnownFolderPath(id, 0, null_mut(), &mut p);
         let path = if hr >= 0 { crate::from_wide_ptr(p) } else { None };
         if !p.is_null() {
             CoTaskMemFree(p as *const _);
         }
-        path.filter(|s| !s.is_empty()).map_or_else(|| PathBuf::from(r"C:\Program Files"), PathBuf::from)
+        path.filter(|s| !s.is_empty()).map(PathBuf::from)
     }
 }
 

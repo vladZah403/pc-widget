@@ -731,3 +731,19 @@ Windows не дала отчёт о батарее	Windows gave no battery repor
 почти не пишется	barely written to	майже не записується	kaum beschrieben
 износ меньше 1%	under 1% worn	знос менше 1%	unter 1 % verschlissen
 Сделай копию важных файлов: при таком темпе диск скоро выработает ресурс	Back up your important files: at this pace the drive wears out soon	Зроби копію важливих файлів: за такого темпу диск скоро вичерпає ресурс	Sichere wichtige Dateien: bei diesem Tempo ist das Laufwerk bald verschlissen
+Работают сейчас	Running now	Працюють зараз	Laufen gerade
+Автозагрузка	Startup	Автозапуск	Autostart
+Что включается вместе с Windows. Выключенное не удаляется, его можно вернуть	What starts with Windows. Nothing is deleted: a switched-off program can be switched back on	Що вмикається разом з Windows. Вимкнене не видаляється, його можна повернути	Was mit Windows startet. Ausgeschaltetes wird nicht gelöscht und lässt sich wieder einschalten
+Читаю список автозагрузки…	Reading the startup list…	Читаю список автозапуску…	Die Autostart-Liste wird gelesen…
+Автозагрузка пустая	Nothing starts by itself	Автозапуск порожній	Der Autostart ist leer
+Ни одна программа не включается сама	No program starts with Windows	Жодна програма не вмикається сама	Kein Programm startet von selbst
+Включаются сами	Start by themselves	Вмикаються самі	Starten von selbst
+Выключены	Switched off	Вимкнені	Ausgeschaltet
+Память сейчас	Memory now	Пам'ять зараз	Speicher gerade
+Не получилось: Windows не дала это изменить	Didn't work: Windows refused the change	Не вийшло: Windows не дала це змінити	Nicht geklappt: Windows hat die Änderung abgelehnt
+Windows спрашивает разрешение администратора…	Windows is asking for admin permission…	Windows запитує дозвіл адміністратора…	Windows fragt nach Administratorrechten…
+Файла уже нет: запись ничего не запускает	The file is gone: this entry starts nothing	Файлу вже немає: запис нічого не запускає	Die Datei fehlt: Dieser Eintrag startet nichts
+из Microsoft Store	from the Microsoft Store	з Microsoft Store	aus dem Microsoft Store
+для всех пользователей	for all users	для всіх користувачів	für alle Benutzer
+задано администратором	set by the administrator	задано адміністратором	vom Administrator festgelegt
+Изменения сработают при следующем входе в Windows. Сам PC Monitor включается в Настройках → Запуск и закрытие	Changes take effect the next time you sign in to Windows. PC Monitor itself is switched on in Settings → Startup and closing	Зміни спрацюють під час наступного входу у Windows. Сам PC Monitor вмикається в Налаштуваннях → Запуск і закриття	Änderungen wirken bei der nächsten Windows-Anmeldung. PC Monitor selbst wird in Einstellungen → Start und Schließen eingeschaltet

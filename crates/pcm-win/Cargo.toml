@@ -12,14 +12,16 @@ pcm-core = { path = "../pcm-core" }
 serde_json = "1"
 
 [dependencies.windows]
-# COM (UI Automation for Windows 11's taskbar); the rest stays on windows-sys
+# COM (UI Automation for Windows 11's taskbar, shortcuts); the rest stays on windows-sys
 version = "0.62"
 features = [
     "Win32_Foundation",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Ole",
     "Win32_System_Variant",
     "Win32_UI_Accessibility",
+    "Win32_UI_Shell",
 ]
 
 [dependencies.windows-sys]
