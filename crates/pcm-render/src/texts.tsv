@@ -223,7 +223,7 @@ GPU {t}°. Понизь настройки графики или огранич�
 Жду настройки от виджета…	Waiting for the settings from the widget…	Чекаю на налаштування від віджета…	Warte auf die Einstellungen vom Widget…
 Виджет	Widget	Віджет	Widget
 Показывать виджет (Ctrl+Alt+W)	Show the widget (Ctrl+Alt+W)	Показувати віджет (Ctrl+Alt+W)	Widget anzeigen (Strg+Alt+W)
-Размер — ещё Ctrl + колёсико над виджетом. Форма — тяни виджет за правый или нижний край.	Size: also Ctrl + mouse wheel over the widget. Shape: drag the widget's right or bottom edge.	Розмір — ще Ctrl + коліщатко над віджетом. Форма — тягни віджет за правий або нижній край.	Größe: auch Strg + Mausrad über dem Widget. Form: den rechten oder unteren Rand ziehen.
+Размер — ещё Ctrl + колёсико над виджетом	Size: also Ctrl + mouse wheel over the widget	Розмір — ще Ctrl + коліщатко над віджетом	Größe: auch Strg + Mausrad über dem Widget
 Малая нагрузка	Low load	Мале навантаження	Geringe Last
 Большая нагрузка	High load	Велике навантаження	Hohe Last
 Показывать в виджете	Show in the widget	Показувати у віджеті	Im Widget anzeigen
@@ -383,7 +383,6 @@ PC Monitor сам	PC Monitor itself	PC Monitor сам	PC Monitor selbst
 Светлая тема	Light theme	Світла тема	Helles Design
 Тёмная тема	Dark theme	Темна тема	Dunkles Design
 Карточки	Cards	Картки	Karten
-Классический (как в 1.8)	Classic (as in 1.8)	Класичний (як у 1.8)	Klassisch (wie in 1.8)
 Светлая тема (окно и виджет «Карточки»)	Light theme (the window and the Cards widget)	Світла тема (вікно і віджет «Картки»)	Helles Design (Fenster und Karten-Widget)
 занято	used	зайнято	belegt
 Больше всего	Busiest	Найбільше	Am meisten

@@ -921,9 +921,9 @@ fn widget(ui: &mut Ui, c: &mut Config, env: &mut Env) {
         |ui| {
             toggle(ui, &tr("Показывать виджет (Ctrl+Alt+W)"), "", &mut c.widget);
             sep(ui);
-            let looks = ["cards", "gauges", "classic"];
+            let looks = ["cards", "gauges"];
             let at = looks.iter().position(|k| *k == c.widget_style);
-            let items = strings(&["Карточки", "Шкалы", "Классический (как в 1.8)"]);
+            let items = strings(&["Карточки", "Шкалы"]);
             if let Some(i) = choice(ui, &tr("Вид"), "", &items, at, "widget-look") {
                 c.widget_style = looks[i].to_string();
             }
@@ -975,14 +975,7 @@ fn widget(ui: &mut Ui, c: &mut Config, env: &mut Env) {
                     env.action = Some(FromDashboard::ResetPosition);
                 }
             });
-            note(
-                ui,
-                &tr(
-                    "Размер — ещё Ctrl + колёсико над виджетом. Форма — тяни виджет за правый или нижний край.",
-                ),
-                8.0,
-                10.0,
-            );
+            note(ui, &tr("Размер — ещё Ctrl + колёсико над виджетом"), 8.0, 10.0);
         },
     );
 }

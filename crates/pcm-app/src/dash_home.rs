@@ -1580,8 +1580,9 @@ impl Card {
     /// the name and the details under it.
     fn paint_dial(&self, p: &Painter, r: Rect, sc: &Scale) {
         let frac = self.frac.unwrap_or(0.0).clamp(0.0, 1.0);
-        let rad = ((r.width() - 96.0) / 2.0).min((r.height() - 58.0) / 2.0).clamp(46.0, 104.0);
-        let c = pos2(r.center().x, r.top() + 30.0 + rad);
+        // above the arc: the ticks and the "50"; below its centre: 0 and 100, then the details
+        let rad = ((r.width() - 96.0) / 2.0).min((r.height() - 96.0) / 1.5).clamp(46.0, 104.0);
+        let c = pos2(r.center().x, r.top() + 44.0 + rad);
         let at = |deg: f32, rr: f32| {
             let a = deg.to_radians();
             pos2(c.x + rr * a.sin(), c.y - rr * a.cos())
