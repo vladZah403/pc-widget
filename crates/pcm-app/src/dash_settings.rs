@@ -15,7 +15,8 @@ use egui::{
     Align, Align2, CursorIcon, Galley, Layout, Rect, Response, RichText, Sense, Stroke, StrokeKind, Ui,
     UiBuilder, pos2, vec2,
 };
-use pcm_core::config::{self, Config, FPS_ROWS, SECTIONS, TRAY_KINDS, TRAY_MAX};
+use pcm_core::config::{self, Config, FPS_ROWS, TRAY_KINDS, TRAY_MAX};
+use pcm_core::grid::{self, CARDS, Card, FOOTER};
 
 use crate::dash_home::{alpha, bold, fit, icon, icon_font, pal, text_font, text_w};
 use crate::dash_kit::{GAP, button_at, switch};
@@ -24,7 +25,7 @@ use pcm_render::format::{tr, trf};
 use pcm_render::overlay::{Look, preview, sample_game};
 use pcm_render::text::Fonts;
 use pcm_render::theme::Theme;
-use pcm_render::widget::{Data, UpdateState};
+use pcm_render::widget::{Data, UpdateState, has_card};
 
 /// After a change here, the widget's copy (a feed behind) is not taken for this long.
 const SETTLE: Duration = Duration::from_secs(3);
@@ -136,21 +137,24 @@ const INDEX: &[(&str, &[&str])] = &[
         ],
     ),
     (
-        "Показывать в виджете",
+        "Карточки виджета",
         &[
-            "Ядра",
-            "Память",
+            "Показывать в виджете",
+            "Порядок и размер",
+            "Процессор",
             "Видеокарта",
-            "Диски",
-            "Температура",
-            "Сеть",
+            "Память",
+            "Диск",
+            "Температура CPU",
+            "Ядра",
             "График сети",
-            "Пинг",
             "Чтение и запись диска",
-            "Износ батареи",
+            "Батарея",
             "Здоровье SSD",
             "Вентиляторы",
             "Время без перезагрузки",
+            "Сеть",
+            "Пинг",
         ],
     ),
     ("Трей и панель задач", &["Значки у часов и мини-панель", "Мини-панель на панели задач"]),
@@ -620,7 +624,7 @@ impl SettingsTab {
                     let (l, r) = (&mut left[0], &mut right[0]);
                     general(l, &mut c);
                     widget(l, &mut c, &mut env);
-                    sections(l, &mut c);
+                    sections(l, &mut c, data);
                     tray(l, &mut c);
                     startup(l, &mut c, &mut env);
                     games(r, &mut c, &mut env);
@@ -632,7 +636,7 @@ impl SettingsTab {
             } else {
                 general(ui, &mut c);
                 widget(ui, &mut c, &mut env);
-                sections(ui, &mut c);
+                sections(ui, &mut c, data);
                 tray(ui, &mut c);
                 games(ui, &mut c, &mut env);
                 self.fps_panel(ui, &mut c, fonts, theme, theme_key);
@@ -980,19 +984,54 @@ fn widget(ui: &mut Ui, c: &mut Config, env: &mut Env) {
     );
 }
 
-/// What the widget shows: a pill per section.
-fn sections(ui: &mut Ui, c: &mut Config) {
+/// What the widget shows: its cards as tiles to drag, the ones to add, the
+/// line under them.
+fn sections(ui: &mut Ui, c: &mut Config, data: Option<&Data>) {
     card(
         ui,
         glyph::EYE,
-        &tr("Показывать в виджете"),
-        &tr("Нажми, чтобы скрыть или показать"),
+        &tr("Карточки виджета"),
+        &tr("Перетащи, чтобы переставить; справа — размер и убрать"),
         |ui| {
             ui.add_space(4.0);
+            let cards = c.cards();
+            let gauges = c.widget_style == "gauges";
+            let mut new = crate::dash_grid::editor(ui, &cards, gauges, data);
+            if c.compact {
+                note(ui, &tr("В компактном виджете важен только порядок"), 8.0, 0.0);
+            }
+            // what else this PC can show
+            let more: Vec<Card> = CARDS
+                .iter()
+                .filter(|(k, _)| !cards.iter().any(|c| c.key == *k))
+                .filter(|(k, _)| data.is_none_or(|d| has_card(k, d)))
+                .filter_map(|(k, _)| Card::new(k))
+                .collect();
+            if !more.is_empty() {
+                note(ui, &tr("Добавить:"), 12.0, 8.0);
+                let pills: Vec<(String, bool, bool)> =
+                    more.iter().map(|c| (format!("+ {}", tr(c.name())), false, true)).collect();
+                if let Some(i) = chips(ui, &pills, "cards-more") {
+                    new = Some(cards.iter().copied().chain([more[i]]).collect());
+                }
+            }
+            if cards != grid::usual() {
+                ui.add_space(12.0);
+                if small_button(ui, &tr("Вернуть обычные карточки"), false, "cards-usual")
+                {
+                    new = Some(grid::usual());
+                }
+            }
+            if let Some(new) = new {
+                c.set_cards(&new);
+            }
+            ui.add_space(12.0);
+            sep(ui);
+            note(ui, &tr("Строка под карточками:"), 10.0, 8.0);
             let pills: Vec<(String, bool, bool)> =
-                SECTIONS.iter().map(|(k, n)| (tr(n), !c.hidden.iter().any(|h| h == k), true)).collect();
-            if let Some(i) = chips(ui, &pills, "sections") {
-                flip(&mut c.hidden, SECTIONS[i].0);
+                FOOTER.iter().map(|(k, n)| (tr(n), c.is_shown(k), true)).collect();
+            if let Some(i) = chips(ui, &pills, "widget-footer") {
+                c.toggle_shown(FOOTER[i].0);
             }
             ui.add_space(12.0);
         },

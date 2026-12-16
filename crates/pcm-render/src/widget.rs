@@ -3,6 +3,7 @@
 //! narrow widget stacks the groups; a wide one puts them side by side in 2
 //! or 3 columns. All sizes are logical px; `View::scale` makes them physical.
 
+use pcm_core::grid::Card;
 use serde::{Deserialize, Serialize};
 use tiny_skia::Pixmap;
 
@@ -12,7 +13,7 @@ use crate::text::{Fonts, Style};
 use crate::theme::*;
 
 mod cards_look;
-pub use cards_look::{CARDS_W, COMPACT_W, HOVER_W, hover_card, hover_card_with, tray_icon_filled};
+pub use cards_look::{CARDS_W, COMPACT_W, HOVER_W, has_card, hover_card, hover_card_with, tray_icon_filled};
 
 pub const PAD: f32 = 16.0;
 pub const RADIUS: f32 = 14.0;
@@ -196,8 +197,9 @@ pub struct View {
     pub theme: Theme,
     pub scale: f32,
     pub compact: bool,
-    /// Rows switched off: "cores", "ram", "gpu", "disks", "temps", "battery",
-    /// "ssd", "fans", "net", "net_graph", "ping", "disk_io", "uptime".
+    /// The cards in their order (Config::cards()).
+    pub cards: Vec<Card>,
+    /// Of the line under them, switched off: "net", "ping".
     pub hidden: Vec<String>,
     pub pinned: bool,
     pub pin_hover: bool,
@@ -215,6 +217,7 @@ impl Default for View {
             theme: Theme::Heat,
             scale: 1.0,
             compact: false,
+            cards: pcm_core::grid::usual(),
             hidden: Vec::new(),
             pinned: false,
             pin_hover: false,

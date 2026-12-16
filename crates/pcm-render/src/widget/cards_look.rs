@@ -2,6 +2,8 @@
 //! name, a line and the last minute for the processor, the graphics card,
 //! memory and the system drive, then the network and ping; dark or light.
 //! Compact: one line a reading, with a bar.
+//! Which cards there are, their order and size are the user's
+//! (pcm_core::grid): half a row, a row, or a row with the minute big under it.
 //!
 //! The same readings as the PC Monitor window's home cards, smaller.
 //!
@@ -10,9 +12,10 @@
 
 use super::*;
 use crate::canvas::{Align, Canvas, part};
-use crate::format::{dec, fmt_disk, fmt_mem, fmt_speed, tr, trf};
+use crate::format::{dec, fmt_disk, fmt_left, fmt_mem, fmt_speed, fmt_uptime, fmt_written, tr, trf};
 use crate::text::{Fonts, Style};
 use crate::theme::{DARK_INK, Ink, LIGHT_INK, Rgb, lerp};
+use pcm_core::grid::{Place, Size, place};
 use tiny_skia::Pixmap;
 
 /// Logical width of the card look (fixed: Ctrl + wheel scales it).
@@ -24,8 +27,24 @@ const TILE_GAP: f32 = 8.0;
 pub const COMPACT_W: f32 = 264.0;
 const HEAD_H: f32 = 46.0;
 const ROW_H: f32 = 60.0;
+/// A row with the last minute big under it.
+const LARGE_H: f32 = 112.0;
+/// Between two half cards.
+const HALF_GAP: f32 = 16.0;
 const FOOT_H: f32 = 38.0;
 const LINE_H: f32 = 28.0;
+
+/// What a card draws beside its text.
+enum Graph {
+    None,
+    /// The last minute; `percent`: of 0..100, else of its own peak.
+    Minute {
+        values: Vec<f32>,
+        percent: bool,
+    },
+    /// Each core's load, 0..100.
+    Cores(Vec<f32>),
+}
 
 /// One reading of the card look.
 struct Reading {
@@ -33,15 +52,36 @@ struct Reading {
     subject: Option<usize>,
     title: String,
     sub: String,
-    /// 0..1 for the ring and the colour.
+    /// 0..1 for the ring.
     t: f32,
+    /// 0..1 for the colour.
+    heat: f32,
     /// The ring's number, "12%".
     value: String,
-    hist: Vec<f32>,
-    /// The short name for the compact look ("CPU").
+    graph: Graph,
+    /// The short name for the compact look and half cards ("CPU").
     short: String,
+    /// The line of a half card.
+    brief: String,
     /// The temperature under a gauge ("66°") and its colour's 0..1.
     temp: Option<(String, f32)>,
+}
+
+impl Default for Reading {
+    fn default() -> Self {
+        Reading {
+            subject: None,
+            title: String::new(),
+            sub: String::new(),
+            t: 0.0,
+            heat: 0.0,
+            value: String::new(),
+            graph: Graph::None,
+            short: String::new(),
+            brief: String::new(),
+            temp: None,
+        }
+    }
 }
 
 /// "66°" / "≈66°" and its place on the 30..100 ° scale.
@@ -49,103 +89,293 @@ fn temp_of(t: Option<f32>, approx: bool) -> Option<(String, f32)> {
     t.map(|t| (format!("{}{t:.0}°", if approx { "≈" } else { "" }), (t - 30.0) / 70.0))
 }
 
-fn readings(d: &Data, view: &View) -> Vec<Reading> {
-    let hidden = |k: &str| view.hidden.iter().any(|h| h == k);
-    let mut out = Vec::new();
-    // the processor: always
-    let mut sub = Vec::new();
-    if let Some(t) = d.temp_cpu {
-        sub.push(format!("{}{t:.0}°C", if d.temp_cpu_approx { "≈" } else { "" }));
+/// Bytes per second as MB/s: "0", "2,5", "124".
+fn mbs(bps: f64) -> String {
+    let v = bps / 1048576.0;
+    if v < 0.05 {
+        "0".into()
+    } else if v < 9.95 {
+        dec(format!("{v:.1}"))
+    } else {
+        format!("{v:.0}")
     }
-    if let Some(ghz) = d.cpu_clock_ghz {
-        sub.push(trf("{v} ГГц", &[("v", dec(format!("{ghz:.2}")))]));
-    }
-    out.push(Reading {
-        subject: Some(SUBJECT_CPU),
-        title: tr("Процессор"),
-        sub: sub.join(" · "),
-        t: d.cpu / 100.0,
-        value: format!("{:.0}%", d.cpu),
-        hist: d.cpu_hist.clone(),
-        short: "CPU".into(),
-        temp: temp_of(d.temp_cpu, d.temp_cpu_approx),
-    });
-    if let Some(load) = d.gpu_load.filter(|_| !hidden("gpu")) {
-        let mut sub = Vec::new();
-        match (d.temp_gpu, d.gpu_shared, d.temp_cpu) {
-            (Some(t), _, _) => sub.push(format!("{t:.0}°C")),
-            (None, true, Some(t)) => sub.push(format!("≈{t:.0}°C")),
-            _ => {}
+}
+
+/// `v` of the minute's peak, at least 1 MB/s: the arc of a speed.
+fn of_peak(v: f64, minute: &[f32]) -> f32 {
+    let peak = minute.iter().copied().fold(1048576.0, f32::max).max(v as f32);
+    v as f32 / peak
+}
+
+/// The card's reading; None when this PC has nothing for it.
+fn reading(key: &str, d: &Data) -> Option<Reading> {
+    let minute = |values: &[f32], percent| Graph::Minute { values: values.to_vec(), percent };
+    // the system drive, else the first
+    let disk = d.disks.iter().find(|x| x.0.eq_ignore_ascii_case("C:")).or(d.disks.first());
+    let drive_of = |letter: &str| d.drives.iter().find(|x| x.letters.iter().any(|l| l == letter));
+    Some(match key {
+        "cpu" => {
+            let temp = temp_of(d.temp_cpu, d.temp_cpu_approx);
+            let mut sub = Vec::new();
+            if let Some((t, _)) = &temp {
+                sub.push(format!("{t}C"));
+            }
+            if let Some(ghz) = d.cpu_clock_ghz {
+                sub.push(trf("{v} ГГц", &[("v", dec(format!("{ghz:.2}")))]));
+            }
+            Reading {
+                subject: Some(SUBJECT_CPU),
+                title: tr("Процессор"),
+                brief: sub.first().cloned().unwrap_or_default(),
+                sub: sub.join(" · "),
+                t: d.cpu / 100.0,
+                heat: d.cpu / 100.0,
+                value: format!("{:.0}%", d.cpu),
+                graph: minute(&d.cpu_hist, true),
+                short: "CPU".into(),
+                temp,
+            }
         }
-        if let Some(u) = d.vram_used_mb {
-            sub.push(format!("VRAM {}", fmt_mem((u as f64 * 1048576.0) as u64)));
-        }
-        out.push(Reading {
-            subject: Some(SUBJECT_GPU),
-            title: tr("Видеокарта"),
-            sub: sub.join(" · "),
-            t: load / 100.0,
-            value: format!("{load:.0}%"),
-            hist: d.gpu_hist.clone(),
-            short: "GPU".into(),
-            temp: match (d.temp_gpu, d.gpu_shared) {
+        "gpu" => {
+            let load = d.gpu_load?;
+            let temp = match (d.temp_gpu, d.gpu_shared) {
                 (Some(t), _) => temp_of(Some(t), false),
                 (None, true) => temp_of(d.temp_cpu, true),
                 _ => None,
-            },
-        });
+            };
+            let mut sub = Vec::new();
+            if let Some((t, _)) = &temp {
+                sub.push(format!("{t}C"));
+            }
+            if let Some(u) = d.vram_used_mb {
+                sub.push(format!("VRAM {}", fmt_mem((u as f64 * 1048576.0) as u64)));
+            }
+            Reading {
+                subject: Some(SUBJECT_GPU),
+                title: tr("Видеокарта"),
+                brief: sub.first().cloned().unwrap_or_default(),
+                sub: sub.join(" · "),
+                t: load / 100.0,
+                heat: load / 100.0,
+                value: format!("{load:.0}%"),
+                graph: minute(&d.gpu_hist, true),
+                short: "GPU".into(),
+                temp,
+            }
+        }
+        "ram" => {
+            let gb = |b: u64| dec(format!("{:.1}", b as f64 / (1u64 << 30) as f64));
+            let total = (d.ram_total as f64 / (1u64 << 30) as f64).round();
+            Reading {
+                subject: Some(SUBJECT_RAM),
+                title: tr("Память"),
+                sub: trf(
+                    "{used} из {total} ГБ",
+                    &[("used", gb(d.ram_used)), ("total", format!("{total:.0}"))],
+                ),
+                brief: fmt_mem(d.ram_used),
+                t: d.ram_pct / 100.0,
+                heat: d.ram_pct / 100.0,
+                value: format!("{:.0}%", d.ram_pct),
+                graph: minute(&d.ram_hist, true),
+                short: "RAM".into(),
+                temp: None,
+            }
+        }
+        "disks" => {
+            let (letter, used, total, pct) = disk?;
+            let drive = drive_of(letter);
+            let temp = temp_of(drive.and_then(|x| x.temp), false);
+            // the ring says how full it is; the line: the SSD's health (it must fit)
+            let sub = match drive {
+                Some(x) => trf("здоровье {v}%", &[("v", 100u8.saturating_sub(x.wear).to_string())]),
+                None => fmt_disk(*used, *total),
+            };
+            Reading {
+                title: trf("Диск {d}", &[("d", letter.clone())]),
+                sub,
+                brief: temp.as_ref().map_or(String::new(), |(t, _)| format!("{t}C")),
+                t: pct / 100.0,
+                heat: pct / 100.0,
+                value: format!("{pct:.0}%"),
+                graph: minute(&d.io_hist, false),
+                short: letter.clone(),
+                temp,
+                ..Reading::default()
+            }
+        }
+        "temps" => {
+            let (value, t) = temp_of(d.temp_cpu, d.temp_cpu_approx)?;
+            let span = d.temp_stats.iter().find(|(k, _)| k == "cpu").map(|(_, s)| *s);
+            Reading {
+                subject: Some(SUBJECT_CPU),
+                title: tr("Температура CPU"),
+                sub: span.map_or(String::new(), |[lo, _, hi]| {
+                    trf("от {lo}° до {hi}°", &[("lo", format!("{lo:.0}")), ("hi", format!("{hi:.0}"))])
+                }),
+                brief: span.map_or(String::new(), |[lo, _, hi]| format!("{lo:.0}–{hi:.0}°")),
+                t,
+                heat: t,
+                value,
+                short: "CPU °C".into(),
+                ..Reading::default()
+            }
+        }
+        "cores" => {
+            let top = d.cores.iter().copied().reduce(f32::max)?;
+            Reading {
+                subject: Some(SUBJECT_CPU),
+                title: tr("Ядра"),
+                sub: tr("самое занятое"),
+                brief: tr("максимум"),
+                t: top / 100.0,
+                heat: top / 100.0,
+                value: format!("{top:.0}%"),
+                graph: Graph::Cores(d.cores.clone()),
+                short: tr("Ядра"),
+                ..Reading::default()
+            }
+        }
+        "net_graph" => {
+            let down: Vec<f32> = d.net_hist.iter().map(|v| v.0 as f32).collect();
+            Reading {
+                subject: Some(SUBJECT_NET),
+                title: tr("Сеть, МБ/с"),
+                sub: format!("↓ {} · ↑ {}", mbs(d.net_down), mbs(d.net_up)),
+                brief: tr("↓ МБ/с"),
+                t: of_peak(d.net_down, &down),
+                value: mbs(d.net_down),
+                graph: minute(&down, false),
+                short: tr("Сеть"),
+                ..Reading::default()
+            }
+        }
+        "disk_io" => {
+            let both = d.io_read + d.io_write;
+            Reading {
+                title: tr("Диск, МБ/с"),
+                sub: trf("чт. {r} · зап. {w}", &[("r", mbs(d.io_read)), ("w", mbs(d.io_write))]),
+                brief: trf("{v} МБ/с", &[("v", String::new())]).trim().to_string(),
+                t: of_peak(both, &d.io_hist),
+                value: mbs(both),
+                graph: minute(&d.io_hist, false),
+                short: tr("Диск"),
+                ..Reading::default()
+            }
+        }
+        "battery" => {
+            let (pct, plugged) = d.battery?;
+            let mut sub = Vec::new();
+            match d.battery_left {
+                _ if plugged => sub.push(tr("от сети")),
+                Some(left) => sub.push(fmt_left(left)),
+                None => {}
+            }
+            let wear = d.battery_wear.map(|w| trf("износ {v}%", &[("v", format!("{w:.0}"))]));
+            sub.extend(wear);
+            Reading {
+                title: tr("Батарея"),
+                brief: sub.first().cloned().unwrap_or_default(),
+                sub: sub.join(" · "),
+                t: pct / 100.0,
+                // the emptier, the hotter
+                heat: 1.0 - pct / 100.0,
+                value: format!("{pct:.0}%"),
+                short: tr("Батарея"),
+                ..Reading::default()
+            }
+        }
+        "ssd" => {
+            let drive = disk.and_then(|x| drive_of(&x.0)).or(d.drives.first())?;
+            let temp = temp_of(drive.temp, false).map(|(t, _)| format!("{t}C"));
+            let written = drive.written.map(|b| trf("записано {v}", &[("v", fmt_written(b))]));
+            let health = 100u8.saturating_sub(drive.wear);
+            Reading {
+                title: tr("Здоровье SSD"),
+                sub: temp.iter().cloned().chain(written).collect::<Vec<_>>().join(" · "),
+                brief: temp.unwrap_or_default(),
+                t: health as f32 / 100.0,
+                heat: 1.0 - health as f32 / 100.0,
+                value: format!("{health}%"),
+                short: "SSD".into(),
+                ..Reading::default()
+            }
+        }
+        "fans" => {
+            let top = d.fans.iter().copied().reduce(f32::max)?;
+            let all: Vec<String> = d.fans.iter().map(|v| format!("{v:.0}")).collect();
+            // no fan tells its own limit: 5000 is a fast laptop's
+            let t = top / 5000.0;
+            Reading {
+                title: tr("Вентиляторы"),
+                sub: trf("{v} об/мин", &[("v", all.join(" · "))]),
+                brief: tr("об/мин"),
+                t,
+                heat: t,
+                value: format!("{top:.0}"),
+                short: tr("Кулеры"),
+                ..Reading::default()
+            }
+        }
+        "uptime" => {
+            let (days, hours) = (d.uptime_s / 86_400, d.uptime_s / 3600);
+            Reading {
+                title: tr("Без перезагрузки"),
+                sub: fmt_uptime(d.uptime_s),
+                t: d.uptime_s as f32 / (7.0 * 86_400.0),
+                value: match (days, hours) {
+                    (0, 0) => tr("<1 ч"),
+                    (0, h) => trf("{h} ч", &[("h", h.to_string())]),
+                    (days, _) => trf("{d} д", &[("d", days.to_string())]),
+                },
+                short: tr("Аптайм"),
+                ..Reading::default()
+            }
+        }
+        _ => return None,
+    })
+}
+
+/// Has this PC something to show in that card?
+pub fn has_card(key: &str, d: &Data) -> bool {
+    reading(key, d).is_some()
+}
+
+/// The cards with a reading, and where each goes.
+fn laid(d: &Data, view: &View) -> Vec<(Reading, Place)> {
+    let gauges = view.look == WidgetLook::Gauges;
+    let mut list: Vec<(Reading, Size)> =
+        view.cards.iter().filter_map(|c| Some((reading(c.key, d)?, c.sized(gauges)))).collect();
+    if list.is_empty() {
+        // a card for something this PC no longer has: never an empty widget
+        list.extend(reading("cpu", d).map(|r| (r, Size::Row)));
     }
-    if !hidden("ram") {
-        let gb = |b: u64| dec(format!("{:.1}", b as f64 / (1u64 << 30) as f64));
-        let total = (d.ram_total as f64 / (1u64 << 30) as f64).round();
-        out.push(Reading {
-            subject: Some(SUBJECT_RAM),
-            title: tr("Память"),
-            sub: trf("{used} из {total} ГБ", &[("used", gb(d.ram_used)), ("total", format!("{total:.0}"))]),
-            t: d.ram_pct / 100.0,
-            value: format!("{:.0}%", d.ram_pct),
-            hist: d.ram_hist.clone(),
-            short: "RAM".into(),
-            temp: None,
-        });
-    }
-    // the system drive, else the first
-    if !hidden("disks")
-        && let Some((letter, used, total, pct)) =
-            d.disks.iter().find(|x| x.0.eq_ignore_ascii_case("C:")).or(d.disks.first())
-    {
-        let drive = d.drives.iter().find(|x| x.letters.iter().any(|l| l == letter));
-        // the ring says how full it is; the line: the SSD's health (it must fit)
-        let sub = match drive {
-            Some(x) => trf("здоровье {v}%", &[("v", 100u8.saturating_sub(x.wear).to_string())]),
-            None => fmt_disk(*used, *total),
-        };
-        out.push(Reading {
-            subject: None,
-            title: trf("Диск {d}", &[("d", letter.clone())]),
-            sub,
-            t: pct / 100.0,
-            value: format!("{pct:.0}%"),
-            hist: d.io_hist.clone(),
-            short: letter.clone(),
-            temp: temp_of(drive.and_then(|x| x.temp), false),
-        });
-    }
-    out
+    let places = place(&list.iter().map(|(_, s)| *s).collect::<Vec<_>>());
+    list.into_iter().map(|(r, _)| r).zip(places).collect()
+}
+
+/// The rows' heights in the cards look.
+fn row_heights(list: &[(Reading, Place)]) -> impl Iterator<Item = f32> {
+    list.iter().filter(|(_, p)| p.col == 0).map(|(_, p)| if p.size == Size::Large { LARGE_H } else { ROW_H })
+}
+
+/// Compact: the processor's temperature as a line of its own, after the cards.
+fn temp_line(d: &Data, view: &View) -> bool {
+    d.temp_cpu.is_some() && !view.cards.iter().any(|c| c.key == "temps")
 }
 
 /// Height of the card look in logical px.
 pub fn height(d: &Data, view: &View) -> f32 {
-    let n = readings(d, view).len() as f32;
+    let list = laid(d, view);
     if view.compact {
-        let temp = d.temp_cpu.is_some() as u8 as f32;
-        return 12.0 + (n + temp) * LINE_H + 8.0;
+        let temp = temp_line(d, view) as u8 as f32;
+        return 12.0 + (list.len() as f32 + temp) * LINE_H + 8.0;
     }
     let body = if view.look == WidgetLook::Gauges {
-        let rows = (n / 2.0).ceil();
+        let rows = list.last().map_or(0, |(_, p)| p.row + 1) as f32;
         rows * TILE_H + (rows - 1.0).max(0.0) * TILE_GAP + 4.0
     } else {
-        n * ROW_H
+        row_heights(&list).sum()
     };
     HEAD_H + body + if footer(d, view).is_some() { FOOT_H } else { 10.0 }
 }
@@ -183,29 +413,38 @@ pub fn render(fonts: &mut Fonts, d: &Data, view: &View) -> Option<Frame> {
     // the card: the border, then the fill inside it
     x.c.rrect(0.0, 0.0, w, h, RADIUS, ink.border);
     x.c.rrect(1.0 / s, 1.0 / s, w - 1.0 / s, h - 1.0 / s, RADIUS - 1.0 / s, ink.card);
-    let list = readings(d, view);
+    let list = laid(d, view);
     if view.compact {
-        x.compact_lines(d, &list, &ink);
+        x.compact_lines(d, &list, temp_line(d, view), &ink);
     } else {
         x.card_header(view, &ink);
         let mut y = HEAD_H;
         if view.look == WidgetLook::Gauges {
-            // two a row; an odd last one takes the whole row
             let tw = (w - 2.0 * PAD - TILE_GAP) / 2.0;
-            for (i, r) in list.iter().enumerate() {
-                let (col, row) = (i % 2, i / 2);
-                let alone = i == list.len() - 1 && i % 2 == 0;
-                let x0 = PAD + col as f32 * (tw + TILE_GAP);
-                let x1 = if alone { w - PAD } else { x0 + tw };
-                let y0 = HEAD_H + row as f32 * (TILE_H + TILE_GAP);
+            let mut rows = 0;
+            for (i, (r, p)) in list.iter().enumerate() {
+                let x0 = PAD + p.col as f32 * (tw + TILE_GAP);
+                let x1 = if p.size == Size::Half { x0 + tw } else { w - PAD };
+                let y0 = HEAD_H + p.row as f32 * (TILE_H + TILE_GAP);
                 x.gauge_tile(r, x0, y0, x1, y0 + TILE_H, view.hover_row == Some(i), &ink);
+                rows = p.row + 1;
             }
-            let rows = list.len().div_ceil(2) as f32;
+            let rows = rows as f32;
             y += rows * TILE_H + (rows - 1.0).max(0.0) * TILE_GAP + 4.0;
         } else {
-            for (i, r) in list.iter().enumerate() {
-                x.card_row(r, y, view.hover_row == Some(i), &ink);
-                y += ROW_H;
+            let tops: Vec<f32> = row_heights(&list)
+                .map(|h| {
+                    y += h;
+                    y - h
+                })
+                .collect();
+            for (i, (r, p)) in list.iter().enumerate() {
+                let (top, hover) = (tops[p.row], view.hover_row == Some(i));
+                if p.size == Size::Half {
+                    x.card_half(r, p.col, top, hover, &ink);
+                } else {
+                    x.card_row(r, top, p.size == Size::Large, hover, &ink);
+                }
             }
         }
         if let Some((net, ping)) = footer(d, view) {
@@ -267,38 +506,112 @@ impl Ctx<'_> {
         self.boxes.pin = self.bx(pin_x - 10.0, 12.0, pin_x + 9.0, 36.0);
     }
 
-    /// The ring with its number, the name and its line, the last minute.
-    fn card_row(&mut self, r: &Reading, top: f32, hover: bool, ink: &Ink) {
-        let w = self.w;
+    /// A card's place: lit under the mouse, and where a click lands.
+    fn card_area(&mut self, r: &Reading, area: [f32; 4], hover: bool, ink: &Ink) {
+        let [x0, y0, x1, y1] = area;
         if hover {
-            self.c.rrect(PAD - 8.0, top + 2.0, w - PAD + 8.0, top + ROW_H - 2.0, 10.0, ink.row_hover);
+            self.c.rrect(x0, y0, x1, y1, 10.0, ink.row_hover);
         }
-        if let Some(sub) = r.subject {
-            self.boxes.rows.push((sub, self.bx(PAD - 8.0, top + 2.0, w - PAD + 8.0, top + ROW_H - 2.0)));
-        } else {
-            // the drive: no history page of its own, the window still opens
-            self.boxes
-                .rows
-                .push((usize::MAX, self.bx(PAD - 8.0, top + 2.0, w - PAD + 8.0, top + ROW_H - 2.0)));
-        }
-        let t = r.t.clamp(0.0, 1.0);
-        let col = self.scale.at(t);
-        // a small dial: 270° open at the bottom, as the window's instruments
-        let (cx, cy, rad) = (PAD + 22.0, top + ROW_H / 2.0, 19.5);
+        // the drive has no history page of its own, the window still opens
+        self.boxes.rows.push((r.subject.unwrap_or(usize::MAX), self.bx(x0, y0, x1, y1)));
+    }
+
+    /// A small dial: 270° open at the bottom, as the window's instruments,
+    /// with the number in it.
+    fn dial(&mut self, r: &Reading, cx: f32, cy: f32, ink: &Ink) {
+        let (rad, t) = (19.5, r.t.clamp(0.0, 1.0));
+        let col = self.scale.at(r.heat.clamp(0.0, 1.0));
         self.c.arc(cx, cy, rad, 135.0, 270.0, 3.5, true, ink.track);
         if t > 0.004 {
             self.c.arc(cx, cy, rad, 135.0, 270.0 * t, 3.5, true, col);
         }
         let num = [part(r.value.clone(), Style::SemiBold, 11.5, col)];
         self.c.rich(self.f, cx, cy + 4.2, &num, Align::Center);
+    }
+
+    /// The ring with its number, the name and its line, the last minute:
+    /// beside them, or big under them.
+    fn card_row(&mut self, r: &Reading, top: f32, large: bool, hover: bool, ink: &Ink) {
+        let w = self.w;
+        let h = if large { LARGE_H } else { ROW_H };
+        self.card_area(r, [PAD - 8.0, top + 2.0, w - PAD + 8.0, top + h - 2.0], hover, ink);
+        let cy = top + ROW_H / 2.0;
+        self.dial(r, PAD + 22.0, cy, ink);
         let tx = PAD + 56.0;
         let spark_x0 = w - PAD - 76.0;
-        let room = spark_x0 - 10.0 - tx;
+        let beside = !large && !matches!(r.graph, Graph::None);
+        let room = if beside { spark_x0 - 10.0 } else { w - PAD } - tx;
         let title = self.c.ellipsize(self.f, &r.title, Style::SemiBold, 13.0, room);
         self.c.text(self.f, tx, top + 27.0, &title, Style::SemiBold, 13.0, ink.text);
         let sub = self.c.ellipsize(self.f, &r.sub, Style::Regular, 11.5, room);
         self.c.text(self.f, tx, top + 44.0, &sub, Style::Regular, 11.5, ink.dim);
-        self.sparkline(spark_x0, cy - 8.0, w - PAD, cy + 8.0, &r.hist, col);
+        let col = self.scale.at(r.heat.clamp(0.0, 1.0));
+        match &r.graph {
+            Graph::None => {}
+            Graph::Minute { values, percent } if large => {
+                self.minute(PAD, top + ROW_H, w - PAD, top + LARGE_H - 12.0, values, *percent, col, ink);
+            }
+            Graph::Minute { values, .. } => {
+                self.sparkline(spark_x0, cy - 8.0, w - PAD, cy + 8.0, values, col);
+            }
+            Graph::Cores(v) if large => self.cores(PAD, top + ROW_H, w - PAD, top + LARGE_H - 12.0, v, ink),
+            Graph::Cores(v) => self.cores(spark_x0, cy - 12.0, w - PAD, cy + 12.0, v, ink),
+        }
+    }
+
+    /// Half a row: the ring, the short name and one thing under it.
+    fn card_half(&mut self, r: &Reading, col: usize, top: f32, hover: bool, ink: &Ink) {
+        let hw = (self.w - 2.0 * PAD - HALF_GAP) / 2.0;
+        let x0 = PAD + col as f32 * (hw + HALF_GAP);
+        let x1 = x0 + hw;
+        self.card_area(r, [x0 - 8.0, top + 2.0, x1 + 8.0, top + ROW_H - 2.0], hover, ink);
+        self.dial(r, x0 + 22.0, top + ROW_H / 2.0, ink);
+        let tx = x0 + 51.0;
+        let name = self.c.ellipsize(self.f, &r.short, Style::SemiBold, 13.0, x1 + 4.0 - tx);
+        let base = if r.brief.is_empty() { top + 34.5 } else { top + 27.0 };
+        self.c.text(self.f, tx, base, &name, Style::SemiBold, 13.0, ink.text);
+        let brief = self.c.ellipsize(self.f, &r.brief, Style::Regular, 11.5, x1 + 4.0 - tx);
+        self.c.text(self.f, tx, top + 44.0, &brief, Style::Regular, 11.5, ink.dim);
+    }
+
+    /// The last minute, big: from zero, the area under the line lit.
+    #[allow(clippy::too_many_arguments)]
+    fn minute(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, values: &[f32], pct: bool, c: Rgb, ink: &Ink) {
+        self.c.rrect(x0, y0, x1, y1, 6.0, lerp(ink.card, ink.text, 0.035));
+        if values.len() < 2 {
+            return;
+        }
+        let peak = values.iter().copied().fold(0.0, f32::max);
+        // a calm minute still shows its moves, a busy one its ceiling
+        let hi = if pct { (peak * 1.25).clamp(40.0, 100.0) } else { (peak * 1.15).max(1.0) };
+        let (top, n) = (y0 + 3.0, values.len());
+        let mut pts: Vec<(f32, f32)> = values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                let x = x0 + (x1 - x0) * i as f32 / (n - 1) as f32;
+                (x, y1 - 1.0 - (y1 - 1.0 - top) * (v / hi).clamp(0.0, 1.0))
+            })
+            .collect();
+        let line = pts.clone();
+        pts.extend([(x1, y1), (x0, y1)]);
+        self.c.polygon(&pts, lerp(ink.card, c, 0.2));
+        self.c.line(&line, 1.6, c);
+    }
+
+    /// A bar a core.
+    fn cores(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, values: &[f32], ink: &Ink) {
+        let n = values.len().max(1) as f32;
+        let gap = if n > 16.0 { 1.0 } else { 2.0 };
+        let bw = ((x1 - x0 - gap * (n - 1.0)) / n).min(22.0);
+        let left = x1 - bw * n - gap * (n - 1.0);
+        for (i, v) in values.iter().enumerate() {
+            let (t, x) = ((v / 100.0).clamp(0.0, 1.0), left + i as f32 * (bw + gap));
+            let r = (bw / 2.0).min(2.0);
+            self.c.rrect(x, y0, x + bw, y1, r, ink.track);
+            let y = (y1 - (y1 - y0) * t).min(y1 - 1.5);
+            self.c.rrect(x, y, x + bw, y1, r.min((y1 - y) / 2.0), self.scale.at(t));
+        }
     }
 
     /// A gauge tile: a 270° arc open at the bottom, the number in it, and
@@ -310,7 +623,7 @@ impl Ctx<'_> {
         let row = self.bx(x0, y0, x1, y1);
         self.boxes.rows.push((r.subject.unwrap_or(usize::MAX), row));
         let t = r.t.clamp(0.0, 1.0);
-        let col = self.scale.at(t);
+        let col = self.scale.at(r.heat.clamp(0.0, 1.0));
         let (cx, cy, rad) = ((x0 + x1) / 2.0, y0 + 50.0, 33.0);
         // the scale: a tick every 10%, lit up to the reading
         for i in 0..=10 {
@@ -326,19 +639,21 @@ impl Ctx<'_> {
             self.c.arc(cx, cy, rad, 135.0, 270.0 * t, 7.0, true, col);
         }
         // "37" big, "%" small
-        let (num, unit) = match r.value.strip_suffix('%') {
-            Some(n) => (n.to_string(), "%"),
-            None => (r.value.clone(), ""),
+        let (num, unit) = match r.value.find(['%', ' ']) {
+            Some(i) => (r.value[..i].to_string(), r.value[i..].trim().to_string()),
+            None => (r.value.clone(), String::new()),
         };
         self.c.rich(
             self.f,
             cx,
             cy + 8.0,
-            &[part(num, Style::SemiBold, 22.0, col), part(unit.to_string(), Style::Regular, 12.0, ink.dim)],
+            &[part(num, Style::SemiBold, 22.0, col), part(unit, Style::Regular, 12.0, ink.dim)],
             Align::Center,
         );
         // the name and the temperature, in the arc's open bottom and under it
-        let mut parts = vec![part(r.title.clone(), Style::Regular, 11.5, ink.dim)];
+        let room = x1 - x0 - if r.temp.is_some() { 46.0 } else { 8.0 };
+        let title = self.c.ellipsize(self.f, &r.title, Style::Regular, 11.5, room);
+        let mut parts = vec![part(title, Style::Regular, 11.5, ink.dim)];
         if let Some((text, tt)) = &r.temp {
             parts.push(part(" · ".to_string(), Style::Regular, 11.5, ink.faint));
             parts.push(part(text.clone(), Style::SemiBold, 11.5, self.scale.at(tt.clamp(0.0, 1.0))));
@@ -371,20 +686,20 @@ impl Ctx<'_> {
     }
 
     /// Compact: "CPU ▬▬▬▬── 12%" a line, the CPU temperature last.
-    fn compact_lines(&mut self, d: &Data, list: &[Reading], ink: &Ink) {
+    fn compact_lines(&mut self, d: &Data, list: &[(Reading, Place)], temp: bool, ink: &Ink) {
         let w = self.w;
-        let mut lines: Vec<(String, f32, String)> =
-            list.iter().map(|r| (r.short.clone(), r.t, r.value.clone())).collect();
-        if let Some(t) = d.temp_cpu {
-            let approx = if d.temp_cpu_approx { "≈" } else { "" };
-            lines.push(("CPU °C".into(), (t - 30.0) / 70.0, format!("{approx}{t:.0}°")));
+        let mut lines: Vec<(String, f32, f32, String)> =
+            list.iter().map(|(r, _)| (r.short.clone(), r.t, r.heat, r.value.clone())).collect();
+        if let Some((value, t)) = temp_of(d.temp_cpu, d.temp_cpu_approx).filter(|_| temp) {
+            lines.push(("CPU °C".into(), t, t, value));
         }
         let (bar0, bar1) = (PAD + 64.0, w - PAD - 52.0);
         let mut y = 12.0;
-        for (label, t, value) in lines {
+        for (label, t, heat, value) in lines {
             let t = t.clamp(0.0, 1.0);
-            let col = self.scale.at(t);
+            let col = self.scale.at(heat.clamp(0.0, 1.0));
             let base = y + LINE_H / 2.0 + 4.0;
+            let label = self.c.ellipsize(self.f, &label, Style::Regular, 12.0, bar0 - PAD - 6.0);
             self.c.text(self.f, PAD, base, &label, Style::Regular, 12.0, ink.dim);
             let cy = y + LINE_H / 2.0;
             // an instrument's scale: segments lit up to the reading

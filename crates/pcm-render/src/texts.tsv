@@ -805,3 +805,26 @@ Windows спрашивает разрешение администратора�
 Часы по дням	Hours by day	Години по днях	Stunden pro Tag
 в играх	in games	в іграх	in Spielen
 за ПК	at the PC	за ПК	am PC
+самое занятое	the busiest one	найзавантаженіше	am stärksten
+максимум	the busiest	максимум	Maximum
+Сеть, МБ/с	Network, MB/s	Мережа, МБ/с	Netzwerk, MB/s
+Диск, МБ/с	Drive, MB/s	Диск, МБ/с	Laufwerk, MB/s
+↓ МБ/с	↓ MB/s	↓ МБ/с	↓ MB/s
+чт. {r} · зап. {w}	R {r} · W {w}	чит. {r} · зап. {w}	L {r} · S {w}
+от {lo}° до {hi}°	{lo}° to {hi}°	від {lo}° до {hi}°	{lo}° bis {hi}°
+от сети	plugged in	від мережі	am Netz
+Кулеры	Fans	Кулери	Lüfter
+Аптайм	Uptime	Аптайм	Laufzeit
+<1 ч	<1 h	<1 год	<1 Std.
+{d} д	{d} d	{d} д	{d} T
+Размер: половина ряда	Size: half a row	Розмір: половина ряду	Größe: halbe Reihe
+Размер: весь ряд	Size: a whole row	Розмір: увесь ряд	Größe: ganze Reihe
+Размер: весь ряд с большим графиком	Size: a whole row with a big graph	Розмір: увесь ряд із великим графіком	Größe: ganze Reihe mit großem Graphen
+Убрать из виджета	Take out of the widget	Прибрати з віджета	Aus dem Widget entfernen
+Карточки виджета	Widget cards	Картки віджета	Karten des Widgets
+Порядок и размер	Order and size	Порядок і розмір	Reihenfolge und Größe
+Перетащи, чтобы переставить; справа — размер и убрать	Drag to move; on the right: size and remove	Перетягни, щоб переставити; праворуч — розмір і прибрати	Zum Verschieben ziehen; rechts: Größe und Entfernen
+В компактном виджете важен только порядок	In the compact widget only the order matters	У компактному віджеті важливий лише порядок	Im kompakten Widget zählt nur die Reihenfolge
+Добавить:	Add:	Додати:	Hinzufügen:
+Вернуть обычные карточки	Back to the usual cards	Повернути звичайні картки	Übliche Karten wiederherstellen
+Строка под карточками:	The line under the cards:	Рядок під картками:	Zeile unter den Karten:

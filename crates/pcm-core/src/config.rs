@@ -2,6 +2,7 @@
 //! unknown keys are ignored, bad values fall back to their defaults
 //! (1.8's sanitize_config).
 
+use crate::grid::{self, Card};
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -69,6 +70,7 @@ pub const WIDGET_STYLES: [&str; 2] = ["cards", "gauges"];
 pub struct ProfileView {
     pub compact: bool,
     pub hidden: Vec<String>,
+    pub widget_cards: Vec<String>,
     pub size: u32,
     pub theme: String,
     pub alpha: f32,
@@ -91,23 +93,6 @@ pub const TRAY_KINDS: &[(&str, &str)] = &[
     ("ram", "Память"),
 ];
 pub const TRAY_MAX: usize = 3;
-/// Rows that can be switched off, with their names in the menu (1.8's SECTIONS).
-pub const SECTIONS: &[(&str, &str)] = &[
-    ("cores", "Ядра"),
-    ("ram", "Память"),
-    ("gpu", "Видеокарта"),
-    ("disks", "Диски"),
-    ("temps", "Температура"),
-    ("net", "Сеть"),
-    ("net_graph", "График сети"),
-    ("ping", "Пинг"),
-    ("disk_io", "Чтение и запись диска"),
-    ("battery", "Износ батареи"),
-    ("ssd", "Здоровье SSD"),
-    ("fans", "Вентиляторы"),
-    ("uptime", "Время без перезагрузки"),
-];
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -129,7 +114,12 @@ pub struct Config {
     pub topmost: bool,
     /// Opacity 0.3..1.
     pub alpha: f32,
+    /// Not in the widget: "net" and "ping" of the line under the cards, and
+    /// cards hidden before 2.2 (while widget_cards is empty).
     pub hidden: Vec<String>,
+    /// The widget's cards in the user's order, with a size chosen
+    /// ("ram:half"); empty: the usual ones. Read it with cards().
+    pub widget_cards: Vec<String>,
     pub ping_host: String,
     /// While a game or a fullscreen video is in front: "hide", "dim" or "off".
     pub in_games: String,
@@ -232,6 +222,7 @@ impl Default for Config {
             topmost: true,
             alpha: 1.0,
             hidden: Vec::new(),
+            widget_cards: Vec::new(),
             ping_host: "1.1.1.1".into(),
             in_games: "hide".into(),
             tucked: false,
@@ -341,7 +332,8 @@ impl Config {
         } else {
             1.0
         };
-        self.hidden.retain(|h| SECTIONS.iter().any(|(k, _)| k == h));
+        self.hidden.retain(|h| grid::CARDS.iter().chain(grid::FOOTER).any(|(k, _)| k == h));
+        self.widget_cards = grid::store(&grid::parse(&self.widget_cards));
         if !IN_GAMES.contains(&self.in_games.as_str()) {
             self.in_games = d.in_games.clone();
         }
@@ -468,11 +460,55 @@ impl Config {
         }
     }
 
+    /// The widget's cards, in order.
+    pub fn cards(&self) -> Vec<Card> {
+        let mut cards = grid::parse(&self.widget_cards);
+        if cards.is_empty() {
+            cards = grid::usual();
+            cards.retain(|c| c.key == "cpu" || !self.hidden.iter().any(|h| h == c.key));
+        }
+        cards
+    }
+
+    /// Take these cards; without any, all stays as it was.
+    pub fn set_cards(&mut self, cards: &[Card]) {
+        if cards.is_empty() {
+            return;
+        }
+        self.hidden.retain(|h| grid::FOOTER.iter().any(|(k, _)| k == h));
+        self.widget_cards = if cards == grid::usual() { Vec::new() } else { grid::store(cards) };
+    }
+
+    /// Show or hide a card, or a part of the line under them. The last card stays.
+    pub fn toggle_shown(&mut self, key: &str) {
+        if let Some(card) = Card::new(key) {
+            let mut cards = self.cards();
+            match cards.iter().position(|c| c.key == key) {
+                Some(i) => drop(cards.remove(i)),
+                None => cards.push(card),
+            }
+            self.set_cards(&cards);
+        } else if let Some(i) = self.hidden.iter().position(|h| h == key) {
+            self.hidden.remove(i);
+        } else {
+            self.hidden.push(key.to_string());
+        }
+    }
+
+    /// Is this card, or this part of the line under them, in the widget?
+    pub fn is_shown(&self, key: &str) -> bool {
+        match Card::new(key) {
+            Some(_) => self.cards().iter().any(|c| c.key == key),
+            None => !self.hidden.iter().any(|h| h == key),
+        }
+    }
+
     /// How the widget looks now.
     pub fn view(&self) -> ProfileView {
         ProfileView {
             compact: self.compact,
             hidden: self.hidden.clone(),
+            widget_cards: self.widget_cards.clone(),
             size: self.size,
             theme: self.theme.clone(),
             alpha: self.alpha,
@@ -485,6 +521,7 @@ impl Config {
     pub fn apply_view(&mut self, v: &ProfileView) {
         self.compact = v.compact;
         self.hidden = v.hidden.clone();
+        self.widget_cards = v.widget_cards.clone();
         self.size = v.size;
         self.theme = v.theme.clone();
         self.alpha = v.alpha;
@@ -683,6 +720,33 @@ mod tests {
         assert!(Config::from_1_8_json("not json").is_none());
         let odd = Config::from_1_8_json(r#"{"size": 999, "theme": "pink", "x": 5}"#).unwrap();
         assert_eq!((odd.size, odd.theme.as_str(), odd.x), (200, "heat", None), "checked like a file");
+    }
+
+    #[test]
+    fn the_widgets_cards() {
+        let keys = |c: &Config| c.cards().iter().map(|c| c.key).collect::<Vec<_>>();
+        // hidden before 2.2, then chosen one by one
+        let mut c = Config::parse("hidden = [\"gpu\", \"ping\", \"uptime\"]");
+        assert_eq!(keys(&c), ["cpu", "ram", "disks"]);
+        assert!(!c.is_shown("ping") && c.is_shown("net") && !c.is_shown("uptime"));
+        c.toggle_shown("uptime");
+        c.toggle_shown("cpu");
+        c.toggle_shown("ping");
+        assert_eq!(keys(&c), ["ram", "disks", "uptime"]);
+        assert!(c.hidden.is_empty());
+        // through the file and a profile, unknown ones dropped
+        assert_eq!(Config::parse(&c.to_toml()), c);
+        assert!(c.switch_profile("game"));
+        c.set_cards(&grid::usual());
+        assert!(c.widget_cards.is_empty());
+        assert!(c.switch_profile("work"));
+        assert_eq!(keys(&c), ["ram", "disks", "uptime"]);
+        let c = Config::parse("widget_cards = [\"nope\", \"fans:half\", \"fans\"]");
+        assert_eq!(c.widget_cards, ["fans:half"]);
+        // the last one stays
+        let mut c = c;
+        c.toggle_shown("fans");
+        assert_eq!(keys(&c), ["fans"]);
     }
 
     #[test]

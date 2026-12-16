@@ -153,7 +153,7 @@ struct Feed {
 
 /// Segoe UI, its semibold, Segoe UI Symbol and the Segoe MDL2 Assets icons
 /// from the Windows fonts folder.
-fn fonts() -> FontDefinitions {
+pub(crate) fn fonts() -> FontDefinitions {
     let mut defs = FontDefinitions::empty();
     let dir = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into());
     for (name, file) in [

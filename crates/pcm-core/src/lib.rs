@@ -8,6 +8,7 @@ pub mod drain;
 pub mod driver;
 pub mod frames;
 pub mod gpu_engines;
+pub mod grid;
 pub mod health;
 pub mod history;
 pub mod lag;

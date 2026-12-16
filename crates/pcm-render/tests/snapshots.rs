@@ -69,6 +69,15 @@ fn widget_cards_look() {
 }
 
 #[test]
+fn widget_grid() {
+    let own = ["cpu:large", "ram:half", "disks:half", "cores", "net_graph:half", "battery:half", "uptime"];
+    let cards = pcm_core::grid::parse(&own.map(String::from));
+    check("widget-grid-100", View { cards: cards.clone(), hover_row: Some(2), ..View::default() });
+    let gauges = View { look: WidgetLook::Gauges, cards, light: true, ..View::default() };
+    check("widget-grid-gauges-100", gauges);
+}
+
+#[test]
 fn widget_gauges_look() {
     let gauges = View { look: WidgetLook::Gauges, ..View::default() };
     check("widget-gauges-100", gauges.clone());

@@ -11,6 +11,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 
 use pcm_core::config::{self, Config};
+use pcm_core::grid::{CARDS, FOOTER};
 use pcm_render::overlay::Look;
 use pcm_render::text::Fonts;
 use pcm_render::theme::{DARK_INK, LIGHT_INK, Rgb, Theme, hex};
@@ -414,6 +415,7 @@ impl App {
             theme: self.theme(),
             scale: self.scale(),
             compact: self.cfg.compact,
+            cards: self.cfg.cards(),
             hidden: self.cfg.hidden.clone(),
             pinned: self.cfg.pinned,
             pin_hover: self.hover_on(&self.boxes.pin),
@@ -1354,6 +1356,7 @@ impl App {
         c.theme = new.theme;
         c.custom_colors = new.custom_colors;
         c.hidden = new.hidden;
+        c.widget_cards = new.widget_cards;
         c.tray = new.tray;
         c.taskbar = new.taskbar;
         c.in_games = new.in_games;
@@ -1883,7 +1886,7 @@ impl App {
         const SIZE: usize = 20;
         const ALPHA: usize = 30;
         const GAMES: usize = 40;
-        const ROWS: usize = 50;
+        const ROWS: usize = 120; // the last: there may be more of them
         const FPS: usize = 7;
         const FPS_PANEL: usize = 8;
         const LAST_SESSION: usize = 9;
@@ -1968,8 +1971,8 @@ impl App {
             AppendMenuW(m, MF_POPUP, am as usize, wide(&tr("Непрозрачность")).as_ptr());
             icon(m, "\u{E706}");
             let rm = CreatePopupMenu();
-            for (i, (key, name)) in config::SECTIONS.iter().enumerate() {
-                let on = check(!self.cfg.hidden.iter().any(|h| h == key));
+            for (i, (key, name)) in CARDS.iter().chain(FOOTER).enumerate() {
+                let on = check(self.cfg.is_shown(key));
                 AppendMenuW(rm, MF_STRING | on, ROWS + i, wide(&tr(name)).as_ptr());
             }
             AppendMenuW(m, MF_POPUP, rm as usize, wide(&tr("Показывать")).as_ptr());
@@ -2163,12 +2166,9 @@ impl App {
                     self.cfg.in_games = games[c - GAMES].0.into();
                     self.check_games();
                 }
-                c if (ROWS..ROWS + config::SECTIONS.len()).contains(&c) => {
-                    let key = config::SECTIONS[c - ROWS].0.to_string();
-                    if let Some(i) = self.cfg.hidden.iter().position(|h| *h == key) {
-                        self.cfg.hidden.remove(i);
-                    } else {
-                        self.cfg.hidden.push(key);
+                c if (ROWS..ROWS + CARDS.len() + FOOTER.len()).contains(&c) => {
+                    if let Some((key, _)) = CARDS.iter().chain(FOOTER).nth(c - ROWS) {
+                        self.cfg.toggle_shown(key);
                     }
                 }
                 _ => return,
@@ -3024,6 +3024,7 @@ pub fn png(path: &str) -> i32 {
         theme,
         scale: cfg.size as f32 / 100.0,
         compact: cfg.compact,
+        cards: cfg.cards(),
         hidden: cfg.hidden.clone(),
         pinned: cfg.pinned,
         ..View::default()

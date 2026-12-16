@@ -20,6 +20,7 @@ mod alerts;
 mod collect;
 mod dash_devices;
 mod dash_drain;
+mod dash_grid;
 mod dash_health;
 mod dash_history;
 mod dash_home;
