@@ -652,16 +652,18 @@ impl Dashboard {
             (None, None) => None,
             (a, b) => Some(a.unwrap_or(0) + b.unwrap_or(0)),
         };
+        // from the right, what there is room for beside the sensors' line
         let mut right = r.right() - 20.0;
+        let mut put = |t: String| {
+            let g = p.layout_no_wrap(t, text_font(12.0), pal().dim);
+            let left = right - g.size().x;
+            if left > x + 18.0 {
+                p.galley(pos2(left, y - g.size().y / 2.0), g, pal().dim);
+                right = left - 18.0;
+            }
+        };
         if !when.is_empty() {
-            let t = p.text(
-                pos2(right, y),
-                Align2::RIGHT_CENTER,
-                format!("{} {when}", tr("Обновлено")),
-                text_font(12.0),
-                pal().dim,
-            );
-            right = t.left() - 18.0;
+            put(format!("{} {when}", tr("Обновлено")));
         }
         let mut own = Vec::new();
         if let Some(c) = cpu {
@@ -671,8 +673,7 @@ impl Dashboard {
             own.push(fmt_mem(m));
         }
         if !own.is_empty() {
-            let t = format!("{}: {}", tr("PC Monitor сам"), own.join(" · "));
-            p.text(pos2(right, y), Align2::RIGHT_CENTER, t, text_font(12.0), pal().dim);
+            put(format!("{}: {}", tr("PC Monitor сам"), own.join(" · ")));
         }
     }
 
