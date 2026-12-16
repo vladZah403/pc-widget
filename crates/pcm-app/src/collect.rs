@@ -140,9 +140,13 @@ fn run(shared: Arc<Shared>) {
         s.cpu.temp = zones.as_ref().and_then(|z| z.read());
         s.memory = memory::read();
         // the GPU's counters cost about as much as all the other readers together:
-        // at idle every 3 s, under load (a game) every second
-        let gpu_every =
-            if gpus.iter().any(|g: &pcm_core::model::Gpu| g.load.is_some_and(|l| l > 30.0)) { 1 } else { 3 };
+        // at idle every 3 s, under load (a game) every second, for the programs' list every 2
+        let busy = gpus.iter().any(|g: &pcm_core::model::Gpu| g.load.is_some_and(|l| l > 30.0));
+        let gpu_every = match (busy, shared.want_procs_all.load(Ordering::Relaxed)) {
+            (true, _) => 1,
+            (false, true) => 2,
+            (false, false) => 3,
+        };
         if due(gpu_t, gpu_every) {
             gpus = gpu.read();
             gpu_t = Some(now);
@@ -220,8 +224,8 @@ fn run(shared: Arc<Shared>) {
                 want_procs.then(|| list.iter().take(5).map(|g| (g.name.clone(), g.cpu, g.memory)).collect());
             proc_count = want_all.then(|| list.iter().map(|g| g.pids.len() as u32).sum());
             let all: Option<Vec<ProcRow>> = want_all.then(|| {
-                // the 80 busiest, and any other program that uses the network
-                // (a download can take little CPU)
+                // the 80 busiest, and any other program that uses the network or
+                // the graphics card (a download or a video can take little CPU)
                 list.iter()
                     .map(|g| ProcRow {
                         name: g.name.clone(),
@@ -232,9 +236,12 @@ fn run(shared: Arc<Shared>) {
                             let bytes: u64 = g.pids.iter().filter_map(|p| t.get(p)).map(|(r, s)| r + s).sum();
                             bytes as f64 / net_dt
                         }),
+                        gpu: gpu.by_process().map(|b| b.of(&g.pids)),
                     })
                     .enumerate()
-                    .filter(|(i, r)| *i < 80 || r.net.is_some_and(|n| n >= 1024.0))
+                    .filter(|(i, r)| {
+                        *i < 80 || r.net.is_some_and(|n| n >= 1024.0) || r.gpu.is_some_and(|g| g >= 1.0)
+                    })
                     .map(|(_, r)| r)
                     .collect()
             });

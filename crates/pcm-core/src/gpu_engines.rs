@@ -56,6 +56,40 @@ pub fn loads(instances: &[(String, f64)]) -> HashMap<u64, AdapterLoad> {
     out
 }
 
+/// An engine: (luid, physical adapter, engine).
+type Engine = (u64, u32, u32);
+
+/// What each process asks of each engine, %.
+#[derive(Clone, Debug, Default)]
+pub struct ByProcess(HashMap<u32, Vec<(Engine, f64)>>);
+
+/// Utilization instances -> each process's engines (the idle ones left out).
+pub fn by_process(instances: &[(String, f64)]) -> ByProcess {
+    let mut out: HashMap<u32, Vec<(Engine, f64)>> = HashMap::new();
+    for (name, value) in instances {
+        if *value <= 0.0 {
+            continue;
+        }
+        let pid = name.strip_prefix("pid_").and_then(|r| r.split('_').next()?.parse().ok());
+        if let (Some(pid), Some((l, phys, eng, _))) = (pid, parse_engine(name)) {
+            out.entry(pid).or_default().push(((l, phys, eng), *value));
+        }
+    }
+    ByProcess(out)
+}
+
+impl ByProcess {
+    /// A program's load, 0..100: its processes together on the engine they
+    /// keep busiest, as Task Manager counts it.
+    pub fn of(&self, pids: &[u32]) -> f32 {
+        let mut engines: HashMap<Engine, f64> = HashMap::new();
+        for (e, v) in pids.iter().filter_map(|p| self.0.get(p)).flatten() {
+            *engines.entry(*e).or_insert(0.0) += v;
+        }
+        engines.into_values().fold(0.0, f64::max).min(100.0) as f32
+    }
+}
+
 /// "GPU Adapter Memory" instances ("luid_..._phys_0") -> bytes per LUID.
 pub fn memory(instances: &[(String, f64)]) -> HashMap<u64, u64> {
     let mut out = HashMap::new();
@@ -96,6 +130,19 @@ mod tests {
         ]);
         assert_eq!(l[&0xD1E5], AdapterLoad { load: 100.0, busiest: "Copy".into() });
         assert_eq!(l[&0xBAD].load, 5.0);
+        // the same by program: 1 and 2 are one program's processes
+        let p = by_process(&[
+            i(1, 0, "3D", 20.0),
+            i(2, 0, "3D", 25.0),
+            i(2, 3, "VideoDecode", 30.0),
+            i(3, 1, "Copy", 70.0),
+            i(3, 0, "3D", 0.0),
+            ("total".into(), 9.0),
+        ]);
+        assert_eq!(p.of(&[1, 2]), 45.0, "3D of both, not 3D + video");
+        assert_eq!(p.of(&[2]), 30.0);
+        assert_eq!(p.of(&[3, 4]), 70.0);
+        assert_eq!(p.of(&[4]), 0.0);
         let m = memory(&[(format!("{A}_phys_0"), 1024.0), (format!("{A}_phys_1"), 1024.0)]);
         assert_eq!(m[&0xD1E5], 2048);
     }

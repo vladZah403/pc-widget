@@ -28,6 +28,7 @@ enum Sort {
     Cpu,
     Memory,
     Net,
+    Gpu,
     Count,
     Name,
 }
@@ -81,6 +82,10 @@ impl ProcsTab {
             Sort::Cpu => rows.sort_by(|a, b| b.cpu.total_cmp(&a.cpu).then(b.memory.cmp(&a.memory))),
             Sort::Memory => rows.sort_by_key(|r| std::cmp::Reverse(r.memory)),
             Sort::Net => rows.sort_by(|a, b| b.net.unwrap_or(0.0).total_cmp(&a.net.unwrap_or(0.0))),
+            Sort::Gpu => {
+                let g = |r: &ProcRow| r.gpu.unwrap_or(0.0);
+                rows.sort_by(|a, b| g(b).total_cmp(&g(a)).then(b.cpu.total_cmp(&a.cpu)))
+            }
             Sort::Count => rows.sort_by_key(|r| std::cmp::Reverse(r.count)),
             Sort::Name => rows.sort_by_key(|r| r.name.to_lowercase()),
         }
@@ -139,18 +144,25 @@ impl ProcsTab {
             let btn_w = 128.0;
             let count_x = right - btn_w - 20.0; // right edge of "Процессов"
             // the columns the card has room for: the network from 860 px, the
-            // bars and the process count from 700; narrower, just the numbers
+            // graphics card from 780, the bars and the process count from 700;
+            // narrower, just the numbers
             let show_net = card.width() >= 860.0;
+            let show_gpu = card.width() >= 780.0 && rows.iter().any(|r| r.gpu.is_some());
             let full = card.width() >= 700.0;
-            let net_x = count_x - 200.0; // left edge of the network column
+            // with the graphics card's column the bars are long only on a wide card
+            let wide = card.width() >= 1100.0 || !show_gpu;
+            let bar_w = if wide { 90.0 } else { 60.0 };
+            let net_x = count_x - if wide { 200.0 } else { 160.0 }; // left edge of the network column
             let mem_x = if show_net {
-                net_x - 190.0
+                net_x - 100.0 - bar_w
             } else if full {
-                count_x - 250.0
+                count_x - if wide { 250.0 } else { 218.0 }
             } else {
                 right - btn_w - 20.0 - 80.0
             }; // left edge of the memory column
-            let cpu_x = mem_x - if full { 180.0 } else { 90.0 }; // left edge of the CPU column
+            let col = if full { bar_w + if wide { 90.0 } else { 72.0 } } else { 90.0 };
+            let gpu_x = mem_x - if show_gpu { col } else { 0.0 }; // left edge of the graphics card's
+            let cpu_x = gpu_x - col; // left edge of the CPU column
             // traffic needs admin rights: without them the column says how to get it
             let net_known = rows.iter().any(|r| r.net.is_some());
             let max_net = rows.iter().filter_map(|r| r.net).fold(64.0 * 1024.0, f64::max);
@@ -158,11 +170,15 @@ impl ProcsTab {
             for (text, sort, x, align) in [
                 (tr("Программа"), Sort::Name, left, Align2::LEFT_TOP),
                 ("CPU".to_string(), Sort::Cpu, cpu_x, Align2::LEFT_TOP),
+                ("GPU".to_string(), Sort::Gpu, gpu_x, Align2::LEFT_TOP),
                 (tr("Память"), Sort::Memory, mem_x, Align2::LEFT_TOP),
                 (tr("Сеть"), Sort::Net, net_x, Align2::LEFT_TOP),
                 (tr("Процессов"), Sort::Count, count_x, Align2::RIGHT_TOP),
             ] {
-                if (sort == Sort::Net && !show_net) || (sort == Sort::Count && !full) {
+                if (sort == Sort::Net && !show_net)
+                    || (sort == Sort::Gpu && !show_gpu)
+                    || (sort == Sort::Count && !full)
+                {
                     continue;
                 }
                 let on = self.sort == sort;
@@ -220,9 +236,25 @@ impl ProcsTab {
                 if full {
                     bar(
                         &p,
-                        Rect::from_min_size(pos2(cpu_x + 56.0, cy - 2.5), vec2(90.0, 5.0)),
+                        Rect::from_min_size(pos2(cpu_x + 56.0, cy - 2.5), vec2(bar_w, 5.0)),
                         r.cpu / 50.0,
                         cpu_col,
+                    );
+                }
+                // the graphics card: its busiest engine, all of it = full
+                if let Some(g) = r.gpu.filter(|_| show_gpu) {
+                    let col = if g < 0.05 {
+                        pal().faint
+                    } else {
+                        sc.map_or(pal().text, |s| rgb(s.at(g / 100.0)))
+                    };
+                    let text = format!("{}%", dec(format!("{g:.1}")));
+                    p.text(pos2(gpu_x, cy), Align2::LEFT_CENTER, text, bold(13.0), col);
+                    bar(
+                        &p,
+                        Rect::from_min_size(pos2(gpu_x + 56.0, cy - 2.5), vec2(bar_w, 5.0)),
+                        g / 100.0,
+                        col,
                     );
                 }
                 // memory: against the biggest program
@@ -230,7 +262,7 @@ impl ProcsTab {
                 if full {
                     bar(
                         &p,
-                        Rect::from_min_size(pos2(mem_x + 72.0, cy - 2.5), vec2(90.0, 5.0)),
+                        Rect::from_min_size(pos2(mem_x + 72.0, cy - 2.5), vec2(bar_w, 5.0)),
                         r.memory as f32 / max_mem as f32,
                         pal().gpu_line,
                     );
@@ -240,12 +272,14 @@ impl ProcsTab {
                     Some(bps) => {
                         let col = if bps < 1024.0 { pal().faint } else { pal().text };
                         p.text(pos2(net_x, cy), Align2::LEFT_CENTER, fmt_speed(bps), text_font(13.0), col);
-                        bar(
-                            &p,
-                            Rect::from_min_size(pos2(net_x + 84.0, cy - 2.5), vec2(80.0, 5.0)),
-                            (bps / max_net) as f32,
-                            pal().cpu_line,
-                        );
+                        if wide {
+                            bar(
+                                &p,
+                                Rect::from_min_size(pos2(net_x + 84.0, cy - 2.5), vec2(80.0, 5.0)),
+                                (bps / max_net) as f32,
+                                pal().cpu_line,
+                            );
+                        }
                     }
                     None if show_net => {
                         p.text(pos2(net_x, cy), Align2::LEFT_CENTER, "—", text_font(13.0), pal().faint);

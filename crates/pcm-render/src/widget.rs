@@ -54,6 +54,9 @@ pub struct ProcRow {
     /// Bytes per second it sends and receives (None: unknown, no admin rights).
     #[serde(default)]
     pub net: Option<f64>,
+    /// % of the graphics card, its busiest engine (None: no such counters).
+    #[serde(default)]
+    pub gpu: Option<f32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

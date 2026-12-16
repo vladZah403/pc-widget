@@ -81,6 +81,7 @@ pub struct GpuReader {
     engines: Option<Counter>,
     dedicated: Option<Counter>,
     shared: Option<Counter>,
+    by_process: Option<gpu_engines::ByProcess>,
 }
 
 impl GpuReader {
@@ -93,7 +94,7 @@ impl GpuReader {
         if let Some(q) = &query {
             q.collect();
         }
-        GpuReader { adapters: adapters(), query, engines, dedicated, shared }
+        GpuReader { adapters: adapters(), query, engines, dedicated, shared, by_process: None }
     }
 
     pub fn read(&mut self) -> Vec<Gpu> {
@@ -101,7 +102,9 @@ impl GpuReader {
         let values = |c: Option<Counter>| {
             if collected { c.map(|c| c.values()).unwrap_or_default() } else { Vec::new() }
         };
-        let loads = gpu_engines::loads(&values(self.engines));
+        let engines = values(self.engines);
+        let loads = gpu_engines::loads(&engines);
+        self.by_process = (collected && self.engines.is_some()).then(|| gpu_engines::by_process(&engines));
         let dedicated = gpu_engines::memory(&values(self.dedicated));
         let shared = gpu_engines::memory(&values(self.shared));
         self.adapters
@@ -128,6 +131,13 @@ impl GpuReader {
                 }
             })
             .collect()
+    }
+}
+
+impl GpuReader {
+    /// Each process's share at the last read() (None: no such counters).
+    pub fn by_process(&self) -> Option<&gpu_engines::ByProcess> {
+        self.by_process.as_ref()
     }
 }
 
