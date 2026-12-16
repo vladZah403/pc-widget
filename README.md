@@ -17,13 +17,18 @@ load or temperature.
   chart (1 min to 24 h), temperatures and fans, network and ping, the busiest
   programs and the game being played.
 - **History** — load, temperatures, memory and network for the last hour, day,
-  week or 30 days (a point every 10 s), with "Save CSV".
-- **Games** — every game session with its report (see below).
-- **Processes** — search, sort by CPU or memory, close a program (Windows' own
-  processes can't be closed from here).
+  week or 30 days (a point every 10 s), with "Save CSV". "Month in a picture"
+  draws the last 30 days: hours at the PC and in games, the games played most.
+- **Games** — "Before a game": what may spoil the next one (memory, heat, the
+  network, running on battery) and the programs worth closing; below, every
+  game session with its report (see below).
+- **Processes** — search, sort by CPU, memory or graphics card, close a program
+  (Windows' own processes can't be closed from here). "Startup" lists what
+  starts with Windows, with a switch for each program.
 - **Hardware** — **PC health**, one score out of 100 with tips, and a card for
   every part: CPU, graphics, memory, drives with SSD health and the years it
-  should last, battery with its wear by month, network, the system. Also a
+  should last, battery with its wear by month and what drains it, network with
+  the Wi-Fi signal, channel and the ping to the router, the system. Also a
   cooling check (1 to 5 minutes of load, stops by itself when too hot), an
   internet speed test (Cloudflare) and a clean-up of drive C:.
 - **Settings** — everything in one place, as cards with switches.
@@ -42,6 +47,10 @@ Optional (Settings → "Show the widget", or **Ctrl+Alt+W**). Two looks:
 
 ![The widget: gauges dark and light](docs/img/widget-gauges.png)
 
+- **Your own cards** (Settings → "Widget cards"): drag them into order, make
+  each half a row, a row or a row with a big graph, take out or add: processor,
+  graphics, memory, drive, CPU temperature, cores, network, disk reads and
+  writes, battery, SSD health, fans, uptime.
 - **Any size** from 80 to 200%: Ctrl + mouse wheel over it.
 - **Pin to the desktop** (under the windows, survives Win+D) or keep it on top;
   it sticks to screen edges while you drag it.
@@ -50,6 +59,8 @@ Optional (Settings → "Show the widget", or **Ctrl+Alt+W**). Two looks:
 - **Hides itself** while a game or a fullscreen video is in front (or dims, or
   stays).
 - **Palettes**: Warm, Neon, Ice or two colours of your own; any opacity.
+
+![Widgets with their own sets of cards](docs/img/widget-grid.png)
 
 ## Tray and taskbar
 - **Tray icons** — up to three numbers on coloured squares (CPU, temperature,
@@ -88,8 +99,9 @@ Optional (Settings → "Show the widget", or **Ctrl+Alt+W**). Two looks:
 
 ## Also
 - **Alerts** as a card in the corner: CPU overheating, memory running out,
-  low battery, little space on C:, a worn or failing SSD. At most once in 10
-  minutes each, never over a game.
+  low battery, little space on C:, a worn or failing SSD, a program that keeps
+  taking more memory for hours. At most once in 10 minutes each, never over a
+  game.
 - **Languages**: English, Russian, Ukrainian, German — as in Windows or from
   Settings.
 - **Updates**: every 6 hours PC Monitor asks GitHub whether a new version is
@@ -108,8 +120,8 @@ Windows 10 or 11, 64-bit.
 2. Or take [`PC-Monitor.zip`](https://github.com/vladZah403/pc-widget/releases/latest/download/PC-Monitor.zip),
    unpack it into any folder and run `PC-Monitor.exe` — a portable copy.
 
-**Coming from 1.8?** It updates itself to 2.1 and keeps your settings,
-autostart and history; or install the setup over it. **Tried a 2.0 beta**
+**Coming from 1.8?** It updates itself to the latest version and keeps
+your settings, autostart and history; or install the setup over it. **Tried a 2.0 beta**
 ("PC Monitor 2")? Remove it in "Apps & features" first, then install 2.0.
 
 **SmartScreen warning.** The program isn't signed with a code-signing

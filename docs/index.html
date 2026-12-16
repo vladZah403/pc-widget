@@ -223,7 +223,7 @@
         <a class="button secondary" href="https://github.com/vladZah403/pc-widget/releases/latest/download/PC-Monitor.zip">Portable zip</a>
       </div>
       <p class="small">Windows 10 and 11. Free and open source. Updates install in one click.</p>
-      <p class="news"><b>New: PC Monitor 2.1.</b> An instrument-panel look, "Why it lagged" in every game report, a health check for your PC, a cooling check, an internet speed test and a clean-up of drive C:. Older versions update themselves and keep your settings. <a href="https://github.com/vladZah403/pc-widget/releases/latest">What's new</a></p>
+      <p class="news"><b>New: PC Monitor 2.2.</b> A check before you play, the programs that start with Windows, what drains the battery, your month in a picture, and widget cards you arrange yourself. Older versions update themselves and keep your settings. <a href="https://github.com/vladZah403/pc-widget/releases/latest">What's new</a></p>
     </div>
     <div class="pinned">
       <img src="img/widget-hero.png" width="560" height="648" alt="The PC Monitor widget: processor, graphics, memory and drive C: as rings with their load and a short graph, network speed and ping">
@@ -254,10 +254,11 @@
 <section>
   <div class="intro">
     <h2>A widget, if you want one</h2>
-    <p>Turn it on in Settings or with <strong>Ctrl+Alt+W</strong>. Two looks, <strong>Cards</strong> and <strong>Gauges</strong>, dark or light, and a compact list when there's little room.</p>
+    <p>Turn it on in Settings or with <strong>Ctrl+Alt+W</strong>. Two looks, <strong>Cards</strong> and <strong>Gauges</strong>, dark or light, and a compact list when there's little room. The cards are yours to arrange: drag them into order, make each half a row, a row or a row with a big graph, and add more: CPU temperature, cores, network, battery, SSD health, fans.</p>
   </div>
   <figure class="wide plain"><img src="img/widget-cards.png" width="1380" height="558" alt="The widget's Cards look, dark and light, and its compact list"></figure>
   <figure class="wide plain"><img src="img/widget-gauges.png" width="1008" height="582" alt="The widget's Gauges look, dark and light: processor, graphics, memory and drive C: as dials" style="max-width: 1008px; margin-top: 16px"></figure>
+  <figure class="wide plain"><img src="img/widget-grid.png" width="1434" height="777" alt="Three widgets with their own sets of cards: a big processor graph with small cards under it, gauges with the CPU temperature and network, and a light one with SSD health and up time" style="margin-top: 16px"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
@@ -273,7 +274,8 @@
       <ul>
         <li><strong>Processor</strong>: load, clock, power and every core as its own bar</li>
         <li><strong>Memory, graphics, disks</strong> — USB sticks show up by themselves</li>
-        <li><strong>Programs</strong>: see what loads the PC, and close it right there</li>
+        <li><strong>Programs</strong>: see what loads the processor and the graphics card, and close it right there</li>
+        <li><strong>Startup</strong>: what starts with Windows, with a switch for each program</li>
       </ul>
     </div>
     <div style="--dot: var(--warm)">
@@ -281,7 +283,7 @@
       <ul>
         <li><strong>CPU, GPU and SSD temperature</strong></li>
         <li><strong>SSD health</strong>: wear and data written, no admin rights needed</li>
-        <li><strong>Battery</strong>: time left, wear, power draw</li>
+        <li><strong>Battery</strong>: time left, wear, power draw and the programs that drain it</li>
         <li><strong>Fans</strong>, when the PC reports them</li>
       </ul>
     </div>
@@ -290,8 +292,9 @@
       <ul>
         <li><strong>Download and upload</strong> with a one-minute graph</li>
         <li><strong>Ping</strong> to 1.1.1.1, 8.8.8.8, 9.9.9.9 or your game server</li>
+        <li><strong>Wi-Fi</strong>: signal, channel, link speed and the ping to your router, so you know whose fault a slow network is</li>
         <li><strong>Disk activity</strong>: read and write speed</li>
-        <li><strong>Alerts</strong> when the CPU overheats, memory or disk space runs out, the SSD wears out or the battery is low — never over a game</li>
+        <li><strong>Alerts</strong> when the CPU overheats, memory or disk space runs out, the SSD wears out, the battery is low or a program keeps taking more memory for hours — never over a game</li>
       </ul>
     </div>
   </div>
@@ -305,6 +308,16 @@
     <p>Up to three numbers in the tray on coloured squares — CPU, temperature, memory, graphics. Hover one for a card with the details, click it to open the window. The mini panel on the taskbar shows the same card.</p>
   </div>
   <figure class="wide plain"><img src="img/tray-card.png" width="1118" height="405" alt="Tray icons 12, 42, 97 and 66 degrees, and the processor card in dark and light: load, temperature, clock, busiest program"></figure>
+</section>
+
+<div class="meter" aria-hidden="true"></div>
+
+<section>
+  <div class="intro">
+    <h2>Before a game</h2>
+    <p>The Games page tells what may spoil the next one: little free memory, a hot processor, a busy network or drive, running on battery. Next to it are the open programs worth closing. PC Monitor asks them to close just as their × does, so a program with unsaved work can ask about it first.</p>
+  </div>
+  <figure class="wide"><img src="img/pregame.png" width="1104" height="452" alt="The Before a game card: 3.4 GB of memory free, the processor at 84 degrees, on battery, the network busy, and four programs that can be closed"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
@@ -345,6 +358,16 @@
 
 <section>
   <div class="intro">
+    <h2>Your month in a picture</h2>
+    <p>One button on the History page: the hours at the PC and in games day by day, the games you played most with their FPS, the longest day. The picture is copied at once, ready to paste into a chat. It is made on your PC and sent nowhere.</p>
+  </div>
+  <figure class="wide"><img src="img/month.png" width="1200" height="630" alt="A month in a picture: 140 hours at the PC, 28 of them in games, each day as a bar, and the three games played most" style="max-width: 900px"></figure>
+</section>
+
+<div class="meter" aria-hidden="true"></div>
+
+<section>
+  <div class="intro">
     <h2>Make it yours</h2>
     <p>A light or dark window. For the widget: Cards or Gauges, three palettes or two colours of your own, any size from 80 to 200%, a compact mode, any opacity; pin it to the desktop or keep it on top. Two profiles, Work and Game, each with its own look — Game turns on by itself while you play. The interface speaks English, Ukrainian, German and Russian.</p>
   </div>
@@ -361,7 +384,7 @@
 <section>
   <h2>Install</h2>
   <ol class="steps">
-    <li><div><b>Download PC-Monitor-Setup.exe</b><span>It installs for your user only — no admin rights needed. Have 1.8? It updates itself to 2.1 and keeps your settings.</span></div></li>
+    <li><div><b>Download PC-Monitor-Setup.exe</b><span>It installs for your user only — no admin rights needed. Have 1.8? It updates itself to the latest version and keeps your settings.</span></div></li>
     <li><div><b>Run it.</b><span>The program isn't signed yet (see the <a href="#code-signing-policy">code signing policy</a>), so Windows may say "Windows protected your PC": click "More info", then "Run anyway". On a fresh Windows 11, Smart App Control may block it outright until the releases are signed. The source code is all on GitHub.</span></div></li>
     <li><div><b>Turn on temperatures if you want them.</b><span>PC Monitor → Settings → "Startup and closing" → "Admin rights (temperatures)": Windows gives CPU temperatures only to programs running as administrator. On some PCs the processor also needs the free PawnIO driver.</span></div></li>
   </ol>
