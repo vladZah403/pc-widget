@@ -2,8 +2,7 @@
 
 PC Monitor shows your laptop's or PC's load, temperatures, network and FPS:
 in its own window, in a widget on the desktop, in the tray, on the taskbar and
-over your game. Version 2.0 is rewritten in Rust: one small program, about
-15 MB of memory and well under 1% of one CPU core at idle.
+over your game. Written in Rust: one small program, about 15 MB of memory and well under 1% of one CPU core at idle.
 
 Website: [vladzah403.github.io/pc-widget](https://vladzah403.github.io/pc-widget/) ·
 Download: [PC-Monitor-Setup.exe](https://github.com/vladZah403/pc-widget/releases/latest/download/PC-Monitor-Setup.exe)
@@ -22,8 +21,11 @@ load or temperature.
 - **Games** — every game session with its report (see below).
 - **Processes** — search, sort by CPU or memory, close a program (Windows' own
   processes can't be closed from here).
-- **Hardware** — a card for every part: CPU, graphics, memory, drives with SSD
-  health, battery, network, the system.
+- **Hardware** — **PC health**, one score out of 100 with tips, and a card for
+  every part: CPU, graphics, memory, drives with SSD health and the years it
+  should last, battery with its wear by month, network, the system. Also a
+  cooling check (1 to 5 minutes of load, stops by itself when too hot), an
+  internet speed test (Cloudflare) and a clean-up of drive C:.
 - **Settings** — everything in one place, as cards with switches.
 - **Light or dark** — one switch at the bottom of the page list.
 
@@ -34,14 +36,13 @@ quits altogether — your choice in Settings.
 
 ## The widget
 Optional (Settings → "Show the widget", or **Ctrl+Alt+W**). Two looks:
-**Cards** (dark or light, with a compact list) and **Classic**, the 1.8 widget
-with everything it had — cores, memory, graphics, disks, temperatures,
-battery, SSD health, fans, network graph, ping, disk activity.
+**Cards** and **Gauges**, dark or light, and a compact list.
 
 ![The widget: cards dark and light, and the compact list](docs/img/widget-cards.png)
 
-- **Any shape and size** (Classic): drag the edges or the corner; wider, the
-  rows go into two or three columns. Ctrl + mouse wheel: 80 to 200%.
+![The widget: gauges dark and light](docs/img/widget-gauges.png)
+
+- **Any size** from 80 to 200%: Ctrl + mouse wheel over it.
 - **Pin to the desktop** (under the windows, survives Win+D) or keep it on top;
   it sticks to screen edges while you drag it.
 - **Tuck it behind the screen edge**: a click on the small tab at its side, and
@@ -73,6 +74,11 @@ battery, SSD health, fans, network graph, ping, disk activity.
   1% / 0.1% lows, frame time, stutters, load and temperature over time, what
   held the FPS back, the system, your note, comparing two sessions, CSV of
   every second and every frame.
+- **Why it lagged**: the report lists every FPS drop with its most likely
+  cause — heat, another program, memory, the drive, the network, or the CPU or
+  graphics card at its limit.
+- **Boost** (off by default): while a game is recorded, the fastest power plan
+  and a higher priority for the game; afterwards everything goes back.
 - **Profiles "Work" and "Game"**, each with its own look; "Game" turns on by
   itself while you play.
 
@@ -102,7 +108,7 @@ Windows 10 or 11, 64-bit.
 2. Or take [`PC-Monitor.zip`](https://github.com/vladZah403/pc-widget/releases/latest/download/PC-Monitor.zip),
    unpack it into any folder and run `PC-Monitor.exe` — a portable copy.
 
-**Coming from 1.8?** It updates itself to 2.0 and keeps your settings,
+**Coming from 1.8?** It updates itself to 2.1 and keeps your settings,
 autostart and history; or install the setup over it. **Tried a 2.0 beta**
 ("PC Monitor 2")? Remove it in "Apps & features" first, then install 2.0.
 
@@ -198,7 +204,8 @@ network only to:
 - ask GitHub whether a new release is out (`api.github.com`, every 6 hours;
   off in Settings → Updates);
 - download a new release, when you click "update" (`github.com`);
-- ping the address you chose (1.1.1.1 by default; Settings).
+- ping the address you chose (1.1.1.1 by default; Settings);
+- measure the internet speed, when you start the test (`speed.cloudflare.com`).
 
 Settings, history and game sessions stay in `%APPDATA%\PC-Monitor`.
 

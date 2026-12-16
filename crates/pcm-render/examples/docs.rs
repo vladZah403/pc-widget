@@ -46,7 +46,7 @@ fn main() {
         println!("{path}: {}x{}", pm.width(), pm.height());
     };
 
-    // the widget: cards dark and light, compact, and 1.8's classic look
+    // the widget: cards dark and light, and compact
     let d = sample_data();
     let mut r = Renderer::new(&mut fonts);
     let cards = View { look: WidgetLook::Cards, ..View::default() };
@@ -62,9 +62,6 @@ fn main() {
     let gd = shot(gauges.clone());
     let gl = shot(View { light: true, ..gauges });
     save(&row(&[gd, gl], s), "widget-gauges");
-    let classic = shot(View::default());
-    let classic_compact = shot(View { compact: true, ..View::default() });
-    save(&row(&[classic, classic_compact], s), "widget-classic");
 
     // the FPS panel over a game: the card and the one-line look
     let sc = Theme::Heat.scale();

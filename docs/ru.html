@@ -119,76 +119,13 @@
   section > p, .intro p { max-width: var(--measure); color: var(--mute); margin: 0 0 36px; }
   .intro p strong { color: var(--ink); font-weight: 500; }
 
-  /* everything at a glance: a piece of the real widget over each list */
+  /* what it watches: three lists */
   .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
-  .slice {
-    margin: 0 0 22px;
-    aspect-ratio: 524 / 330;  /* all three as tall as the tallest: the headings below line up */
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 8px 0 2px;
-    overflow: hidden;
-    box-shadow: 0 14px 30px rgba(0,0,0,0.25);
-  }
   .groups h3 { font-size: 27px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
   .groups h3::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--dot); }
   .groups ul { margin: 0; padding-left: 18px; color: var(--mute); }
   .groups li { margin: 6px 0; }
   .groups li strong { color: var(--ink); font-weight: 500; }
-
-  /* any shape: the widget on a little desktop, its right edge can be dragged */
-  .stage {
-    position: relative;
-    border-radius: 16px;
-    border: 1px solid var(--line);
-    background:
-      radial-gradient(800px 420px at 85% 20%, #2a3550 0%, transparent 62%),
-      radial-gradient(700px 380px at 5% 100%, #1f2a3d 0%, transparent 65%),
-      var(--desk);
-    padding: 28px;
-    min-height: 640px;
-    overflow: hidden;
-  }
-  .frame {
-    position: relative;
-    width: 264px;
-    max-width: 100%;
-    filter: drop-shadow(0 18px 36px rgba(0,0,0,0.45));
-    transition: width .18s ease-out;
-  }
-  .frame img { width: 100%; }
-  .edge {
-    position: absolute;
-    top: 14px; bottom: 14px; right: -9px;
-    width: 18px;
-    border: 0; padding: 0;
-    background: transparent;
-    cursor: ew-resize;
-    touch-action: none;
-  }
-  .edge::before {
-    content: "";
-    position: absolute; top: 0; bottom: 0; left: 7px;
-    width: 4px; border-radius: 2px;
-    background: var(--mute);
-    opacity: .35;
-    transition: opacity .15s, background-color .15s;
-  }
-  .edge:hover::before, .edge:focus-visible::before, .stage.dragging .edge::before { opacity: 1; background: var(--warm); }
-  .edge::after {
-    content: "";
-    position: absolute; top: 50%; left: 2px;
-    width: 14px; height: 34px; margin-top: -17px;
-    border-radius: 7px;
-    background: var(--warm);
-    box-shadow: 0 0 0 4px rgba(242,179,61,0.18);
-  }
-  .controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; margin-top: 22px; }
-  .controls label { color: var(--mute); font-size: 15px; display: flex; align-items: center; gap: 14px; }
-  .controls input[type=range] { width: min(320px, 70vw); accent-color: var(--warm); }
-  .readout { font: 600 22px/1 "Fira Sans Condensed", sans-serif; }
-  .readout span { color: var(--mute); font: 400 16px/1 "Fira Sans", sans-serif; margin-left: 8px; }
 
   /* history */
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
@@ -286,7 +223,7 @@
         <a class="button secondary" href="https://github.com/vladZah403/pc-widget/releases/latest/download/PC-Monitor.zip">Портативный zip</a>
       </div>
       <p class="small">Windows 10 и 11. Бесплатно и с открытым кодом. Обновления ставятся в один клик.</p>
-      <p class="news"><b>Новое: PC Monitor 2.0.</b> Переписан с нуля — около 15 МБ памяти вместо 80+, полноценное окно с историей за 30 дней, отчёт о каждой игровой сессии, новый вид виджета и трея. 1.8 обновится сам и сохранит настройки. <a href="https://github.com/vladZah403/pc-widget/releases/latest">Все изменения</a></p>
+      <p class="news"><b>Новое: PC Monitor 2.1.</b> Вид приборной панели, «Почему лагало» в отчёте о каждой игре, проверка здоровья ПК и охлаждения, тест скорости интернета и очистка диска C:. Старые версии обновятся сами и сохранят настройки. <a href="https://github.com/vladZah403/pc-widget/releases/latest">Все изменения</a></p>
     </div>
     <div class="pinned">
       <img src="img/ru/widget-hero.png" width="560" height="648" alt="Виджет PC Monitor: процессор, видеокарта, память и диск C: — кольца с нагрузкой и коротким графиком, скорость сети и пинг">
@@ -317,31 +254,29 @@
 <section>
   <div class="intro">
     <h2>Виджет — если хочешь</h2>
-    <p>Включается в Настройках или клавишами <strong>Ctrl+Alt+W</strong>. Новый вид <strong>«Карточки»</strong>, тёмный или светлый, или компактный список — или <strong>«Классический»</strong> виджет из 1.8 со всем, что в нём было (ниже).</p>
+    <p>Включается в Настройках или клавишами <strong>Ctrl+Alt+W</strong>. Два вида, <strong>«Карточки»</strong> и <strong>«Шкалы»</strong>, тёмные или светлые, и компактный список, если места мало.</p>
   </div>
   <figure class="wide plain"><img src="img/ru/widget-cards.png" width="1380" height="558" alt="Виджет в виде «Карточки», тёмный и светлый, и его компактный список"></figure>
+  <figure class="wide plain"><img src="img/ru/widget-gauges.png" width="1008" height="582" alt="Виджет в виде «Шкалы», тёмный и светлый: процессор, видеокарта, память и диск C: круглыми шкалами" style="max-width: 1008px; margin-top: 16px"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
 
 <section>
   <div class="intro">
-    <h2>Всё одним взглядом</h2>
-    <p>Каждое значение окрашено по одной шкале — от спокойного к горячему, так что красная цифра значит «посмотри сюда», что бы она ни измеряла. Классический виджет показывает всё сразу:</p>
+    <h2>За чем он следит</h2>
+    <p>Каждое значение окрашено по одной шкале — от спокойного к горячему, так что красная цифра значит «посмотри сюда», что бы она ни измеряла.</p>
   </div>
   <div class="groups">
     <div style="--dot: var(--cool)">
-      <figure class="slice"><img src="img/ru/glance-load.png" width="496" height="308" alt="Строки виджета: ядра, память, видеокарта и диски"></figure>
       <h3>Нагрузка</h3>
       <ul>
-        <li><strong>Процессор</strong> с гистограммой за минуту, частотой и мощностью</li>
-        <li><strong>Каждое ядро</strong> — отдельной полоской</li>
+        <li><strong>Процессор</strong>: нагрузка, частота, мощность и каждое ядро отдельной полоской</li>
         <li><strong>Память, видеокарта, диски</strong> — флешки появляются сами</li>
-        <li><strong>Самые прожорливые программы</strong>: нажми на блок процессора и закрой лишнюю прямо там</li>
+        <li><strong>Программы</strong>: видно, кто грузит ПК, и лишнюю можно закрыть прямо там</li>
       </ul>
     </div>
     <div style="--dot: var(--warm)">
-      <figure class="slice"><img src="img/ru/glance-sensors.png" width="496" height="276" alt="Строки виджета: температуры, батарея и SSD"></figure>
       <h3>Датчики</h3>
       <ul>
         <li><strong>Температура процессора, видеокарты и SSD</strong></li>
@@ -351,7 +286,6 @@
       </ul>
     </div>
     <div style="--dot: var(--max)">
-      <figure class="slice"><img src="img/ru/glance-network.png" width="496" height="188" alt="Строки виджета: график сети, пинг и активность диска"></figure>
       <h3>Сеть</h3>
       <ul>
         <li><strong>Загрузка и отдача</strong> с графиком за минуту</li>
@@ -365,31 +299,12 @@
 
 <div class="meter" aria-hidden="true"></div>
 
-<section aria-labelledby="shape-title">
-  <div class="intro">
-    <h2 id="shape-title">Любая форма</h2>
-    <p>Тяни виджет за правый край, нижний край или угол. Выше — растут графики, шире — значения раскладываются в <strong>две или три колонки</strong>. Ctrl + колёсико мыши увеличивает или уменьшает всё вместе с текстом. Попробуй прямо здесь: потяни полоску на краю виджета.</p>
-  </div>
-  <div class="stage" id="stage">
-    <div class="frame" id="frame">
-      <img id="shape" src="img/ru/shape-264.png" width="528" height="1188" alt="Виджет шириной 264 px: одна колонка">
-      <button class="edge" id="edge" type="button" aria-label="Потяни, чтобы сделать виджет шире или уже"></button>
-    </div>
-  </div>
-  <div class="controls">
-    <label>Ширина <input type="range" id="width" min="0" max="5" step="1" value="0" aria-describedby="readout"></label>
-    <div class="readout" id="readout" aria-live="polite">264 px<span>одна колонка</span></div>
-  </div>
-</section>
-
-<div class="meter" aria-hidden="true"></div>
-
 <section>
   <div class="intro">
     <h2>Трей и панель задач</h2>
     <p>До трёх цифр в трее на цветных квадратах — процессор, температура, память, видеокарта. Наведи — появится карточка с подробностями, нажми — откроется окно. Мини-панель на панели задач показывает такую же карточку.</p>
   </div>
-  <figure class="wide plain"><img src="img/ru/tray-card.png" width="1118" height="330" alt="Значки в трее 12, 42, 97 и 66 градусов и карточка процессора в тёмной и светлой теме: нагрузка, температура, частота, самая прожорливая программа"></figure>
+  <figure class="wide plain"><img src="img/ru/tray-card.png" width="1118" height="405" alt="Значки в трее 12, 42, 97 и 66 градусов и карточка процессора в тёмной и светлой теме: нагрузка, температура, частота, самая прожорливая программа"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
@@ -409,7 +324,21 @@
 <div class="meter" aria-hidden="true"></div>
 
 <section>
-  <figure class="wide"><img src="img/ru/report.png" width="1280" height="800" alt="Отчёт об игровой сессии: средний FPS 52, 1% low 37, подтормаживаний меньше 0,1%, эта игра по сессиям, графики FPS и времени кадра и что ограничивает FPS — видеокарта"></figure>
+  <div class="intro">
+    <h2>Почему лагало?</h2>
+    <p>После игры отчёт показывает каждую просадку FPS и её вероятную причину: <strong>нагрев</strong>, <strong>другая программа</strong>, память, диск, сеть или предел процессора либо видеокарты. Там же пинг, его скачки и потерянные пакеты.</p>
+  </div>
+  <figure class="wide"><img src="img/ru/report.png" width="1280" height="800" alt="Отчёт об игровой сессии: средний FPS 111, 1% low 45 и пять просадок FPS с причинами: другая программа, нагрев, диск, скачок пинга, сама игра"></figure>
+</section>
+
+<div class="meter" aria-hidden="true"></div>
+
+<section>
+  <div class="intro">
+    <h2>Всё ли в порядке с ПК?</h2>
+    <p>Одна оценка из 100 и советы по охлаждению, батарее, SSD, свободному месту, ошибкам Windows и драйверу видеокарты. Рядом: <strong>проверка охлаждения</strong>, которая нагружает ПК на несколько минут и сама останавливается при перегреве, износ батареи по месяцам, <strong>тест скорости интернета</strong> и очистка диска C:, которая спрашивает перед удалением.</p>
+  </div>
+  <figure class="wide"><img src="img/ru/hardware.png" width="1280" height="800" alt="Страница «Оборудование»: здоровье ПК 95 из 100, проверены драйвер видеокарты, батарея, диски, свободное место и ошибки Windows"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
@@ -417,13 +346,13 @@
 <section>
   <div class="intro">
     <h2>Под себя</h2>
-    <p>Светлое или тёмное окно. Для виджета: «Карточки» или «Классический», три палитры или два своих цвета, любой размер от 80 до 200%, компактный режим, любая прозрачность; закрепи его на рабочем столе или держи поверх окон. Два профиля, «Работа» и «Игра», у каждого свой вид — «Игра» включается сама, пока ты играешь. Интерфейс на русском, английском, украинском и немецком.</p>
+    <p>Светлое или тёмное окно. Для виджета: «Карточки» или «Шкалы», три палитры или два своих цвета, любой размер от 80 до 200%, компактный режим, любая прозрачность; закрепи его на рабочем столе или держи поверх окон. Два профиля, «Работа» и «Игра», у каждого свой вид — «Игра» включается сама, пока ты играешь. Интерфейс на русском, английском, украинском и немецком.</p>
   </div>
   <div class="themes">
-    <figure><img src="img/ru/theme-heat.png" width="528" height="356" alt="Компактный виджет, палитра «Тепло»"><figcaption>Тепло</figcaption></figure>
-    <figure><img src="img/ru/theme-neon.png" width="528" height="356" alt="Компактный виджет, палитра «Неон»"><figcaption>Неон</figcaption></figure>
-    <figure><img src="img/ru/theme-ice.png" width="528" height="356" alt="Компактный виджет, палитра «Лёд»"><figcaption>Лёд</figcaption></figure>
-    <figure><img src="img/ru/theme-custom.png" width="528" height="356" alt="Компактный виджет, свои цвета"><figcaption>Свои цвета</figcaption></figure>
+    <figure><img src="img/ru/theme-heat.png" width="528" height="320" alt="Компактный виджет, палитра «Тепло»"><figcaption>Тепло</figcaption></figure>
+    <figure><img src="img/ru/theme-neon.png" width="528" height="320" alt="Компактный виджет, палитра «Неон»"><figcaption>Неон</figcaption></figure>
+    <figure><img src="img/ru/theme-ice.png" width="528" height="320" alt="Компактный виджет, палитра «Лёд»"><figcaption>Лёд</figcaption></figure>
+    <figure><img src="img/ru/theme-custom.png" width="528" height="320" alt="Компактный виджет, свои цвета"><figcaption>Свои цвета</figcaption></figure>
   </div>
 </section>
 
@@ -432,7 +361,7 @@
 <section>
   <h2>Установка</h2>
   <ol class="steps">
-    <li><div><b>Скачай PC-Monitor-Setup.exe</b><span>Ставится только для твоего пользователя — права администратора не нужны. Стоит 1.8? Он сам обновится до 2.0 и сохранит настройки.</span></div></li>
+    <li><div><b>Скачай PC-Monitor-Setup.exe</b><span>Ставится только для твоего пользователя — права администратора не нужны. Стоит 1.8? Он сам обновится до 2.1 и сохранит настройки.</span></div></li>
     <li><div><b>Запусти.</b><span>Программа пока без цифровой подписи (см. <a href="#code-signing-policy">политику подписи</a>), поэтому Windows может написать «Система Windows защитила ваш компьютер»: нажми «Подробнее», затем «Выполнить в любом случае». На свежей Windows 11 «Интеллектуальное управление приложениями» может заблокировать её совсем, пока релизы не подписаны. Весь исходный код — на GitHub.</span></div></li>
     <li><div><b>Включи температуры, если нужны.</b><span>PC Monitor → Настройки → «Запуск и закрытие» → «Права администратора (температуры)»: температуру процессора Windows отдаёт только программам с правами администратора. На некоторых ПК процессору нужен ещё бесплатный драйвер PawnIO.</span></div></li>
   </ol>
@@ -443,7 +372,7 @@
 <section class="policy" id="code-signing-policy">
   <h2>Политика подписи кода</h2>
   <p>Релизы пока не подписаны цифровой подписью, поэтому Windows SmartScreen может о них предупреждать, а «Интеллектуальное управление приложениями» на свежей Windows 11 — блокировать. Каждый релиз собирает GitHub Actions из помеченного тегом коммита открытого репозитория — ничего не собирается и не подписывается вручную. Авторы изменений, ревьюеры и утверждающие: <a href="https://github.com/vladZah403">vladZah403</a>.</p>
-  <p><strong>Конфиденциальность.</strong> PC Monitor никуда не отправляет ничего о тебе и твоём ПК. В интернет он выходит только чтобы спросить у GitHub, нет ли новой версии (раз в 6 часов, можно выключить), скачать её, когда ты нажмёшь «обновить», и пинговать выбранный адрес (по умолчанию 1.1.1.1). Настройки, история и игровые сессии остаются на твоём ПК. Обновления ставятся, только если у них есть подпись релиза.</p>
+  <p><strong>Конфиденциальность.</strong> PC Monitor никуда не отправляет ничего о тебе и твоём ПК. В интернет он выходит только чтобы спросить у GitHub, нет ли новой версии (раз в 6 часов, можно выключить), скачать её, когда ты нажмёшь «обновить», пинговать выбранный адрес (по умолчанию 1.1.1.1) и проверять скорость интернета через Cloudflare, когда ты сам запустишь тест. Настройки, история и игровые сессии остаются на твоём ПК. Обновления ставятся, только если у них есть подпись релиза.</p>
 </section>
 
 <footer>
@@ -473,70 +402,6 @@
       m.appendChild(seg);
     }
   });
-
-  // "Any shape": the real widget rendered at six widths; dragging its edge (or the
-  // slider) picks the one that fits, so the readings jump into 2 and 3 columns
-  const widths = [264, 352, 440, 528, 660, 792];
-  const words = ["одна колонка", "одна колонка", "одна колонка", "две колонки", "две колонки", "три колонки"];
-  const stage = document.getElementById("stage"), frame = document.getElementById("frame");
-  const img = document.getElementById("shape"), edge = document.getElementById("edge");
-  const range = document.getElementById("width"), readout = document.getElementById("readout");
-  widths.forEach(w => { const pre = new Image(); pre.src = `img/ru/shape-${w}.png`; });
-  let step = 0, touched = false;
-  const show = i => {
-    step = Math.max(0, Math.min(widths.length - 1, i));
-    const w = widths[step];
-    img.src = `img/ru/shape-${w}.png`;
-    img.alt = `Виджет шириной ${w} px: ${words[step]}`;
-    frame.style.width = w + "px";
-    range.value = step;
-    readout.innerHTML = `${w} px<span>${words[step]}</span>`;
-  };
-  const nearest = px => widths.reduce((best, w, i) => (w <= px ? i : best), 0);
-  const room = () => {
-    const cs = getComputedStyle(stage);
-    return stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  };
-  // the mouse's distance from the widget's left side, in the widget's own px; on a
-  // screen narrower than 792 px the six widths are spread over the room there is
-  const widgetPx = x => {
-    const px = x - frame.getBoundingClientRect().left, avail = room();
-    const lo = widths[0], hi = widths[widths.length - 1];
-    if (avail >= hi) return px;
-    const d0 = Math.min(lo, avail);
-    return lo + (px - d0) / Math.max(1, avail - d0) * (hi - lo);
-  };
-  let dragging = false;
-  edge.addEventListener("pointerdown", e => {
-    touched = dragging = true;
-    edge.setPointerCapture(e.pointerId);
-    stage.classList.add("dragging");
-  });
-  edge.addEventListener("pointermove", e => {
-    if (!dragging) return;
-    const i = nearest(widgetPx(e.clientX));
-    if (i !== step) show(i);
-  });
-  const stop = () => { dragging = false; stage.classList.remove("dragging"); };
-  edge.addEventListener("pointerup", stop);
-  edge.addEventListener("pointercancel", stop);
-  edge.addEventListener("keydown", e => {
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") { touched = true; show(step + 1); e.preventDefault(); }
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") { touched = true; show(step - 1); e.preventDefault(); }
-  });
-  range.addEventListener("input", () => { touched = true; show(+range.value); });
-
-  // once, when the demo first comes into view: widen it to three columns and back,
-  // so it's clear what dragging does (not with reduced motion, not after a touch)
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!calm && "IntersectionObserver" in window) {
-    const seen = new IntersectionObserver(entries => {
-      if (!entries.some(e => e.isIntersecting)) return;
-      seen.disconnect();
-      [1, 2, 3, 4, 5, 5, 3, 0].forEach((i, k) => setTimeout(() => { if (!touched) show(i); }, 500 + k * 420));
-    }, { threshold: 0.6 });
-    seen.observe(stage);
-  }
 </script>
 </body>
 </html>

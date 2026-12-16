@@ -119,76 +119,13 @@
   section > p, .intro p { max-width: var(--measure); color: var(--mute); margin: 0 0 36px; }
   .intro p strong { color: var(--ink); font-weight: 500; }
 
-  /* everything at a glance: a piece of the real widget over each list */
+  /* what it watches: three lists */
   .groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
-  .slice {
-    margin: 0 0 22px;
-    aspect-ratio: 524 / 330;  /* all three as tall as the tallest: the headings below line up */
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 8px 0 2px;
-    overflow: hidden;
-    box-shadow: 0 14px 30px rgba(0,0,0,0.25);
-  }
   .groups h3 { font-size: 27px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
   .groups h3::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--dot); }
   .groups ul { margin: 0; padding-left: 18px; color: var(--mute); }
   .groups li { margin: 6px 0; }
   .groups li strong { color: var(--ink); font-weight: 500; }
-
-  /* any shape: the widget on a little desktop, its right edge can be dragged */
-  .stage {
-    position: relative;
-    border-radius: 16px;
-    border: 1px solid var(--line);
-    background:
-      radial-gradient(800px 420px at 85% 20%, #2a3550 0%, transparent 62%),
-      radial-gradient(700px 380px at 5% 100%, #1f2a3d 0%, transparent 65%),
-      var(--desk);
-    padding: 28px;
-    min-height: 640px;
-    overflow: hidden;
-  }
-  .frame {
-    position: relative;
-    width: 264px;
-    max-width: 100%;
-    filter: drop-shadow(0 18px 36px rgba(0,0,0,0.45));
-    transition: width .18s ease-out;
-  }
-  .frame img { width: 100%; }
-  .edge {
-    position: absolute;
-    top: 14px; bottom: 14px; right: -9px;
-    width: 18px;
-    border: 0; padding: 0;
-    background: transparent;
-    cursor: ew-resize;
-    touch-action: none;
-  }
-  .edge::before {
-    content: "";
-    position: absolute; top: 0; bottom: 0; left: 7px;
-    width: 4px; border-radius: 2px;
-    background: var(--mute);
-    opacity: .35;
-    transition: opacity .15s, background-color .15s;
-  }
-  .edge:hover::before, .edge:focus-visible::before, .stage.dragging .edge::before { opacity: 1; background: var(--warm); }
-  .edge::after {
-    content: "";
-    position: absolute; top: 50%; left: 2px;
-    width: 14px; height: 34px; margin-top: -17px;
-    border-radius: 7px;
-    background: var(--warm);
-    box-shadow: 0 0 0 4px rgba(242,179,61,0.18);
-  }
-  .controls { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; margin-top: 22px; }
-  .controls label { color: var(--mute); font-size: 15px; display: flex; align-items: center; gap: 14px; }
-  .controls input[type=range] { width: min(320px, 70vw); accent-color: var(--warm); }
-  .readout { font: 600 22px/1 "Barlow Condensed", sans-serif; }
-  .readout span { color: var(--mute); font: 400 16px/1 "Barlow", sans-serif; margin-left: 8px; }
 
   /* history */
   .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
@@ -286,7 +223,7 @@
         <a class="button secondary" href="https://github.com/vladZah403/pc-widget/releases/latest/download/PC-Monitor.zip">Portable zip</a>
       </div>
       <p class="small">Windows 10 and 11. Free and open source. Updates install in one click.</p>
-      <p class="news"><b>New: PC Monitor 2.0.</b> Rewritten from scratch — about 15 MB of memory instead of 80+, a full window with 30 days of history, a report of every game session, a new look for the widget and the tray. 1.8 updates itself and keeps your settings. <a href="https://github.com/vladZah403/pc-widget/releases/latest">All changes</a></p>
+      <p class="news"><b>New: PC Monitor 2.1.</b> An instrument-panel look, "Why it lagged" in every game report, a health check for your PC, a cooling check, an internet speed test and a clean-up of drive C:. Older versions update themselves and keep your settings. <a href="https://github.com/vladZah403/pc-widget/releases/latest">What's new</a></p>
     </div>
     <div class="pinned">
       <img src="img/widget-hero.png" width="560" height="648" alt="The PC Monitor widget: processor, graphics, memory and drive C: as rings with their load and a short graph, network speed and ping">
@@ -317,31 +254,29 @@
 <section>
   <div class="intro">
     <h2>A widget, if you want one</h2>
-    <p>Turn it on in Settings or with <strong>Ctrl+Alt+W</strong>. The new <strong>Cards</strong> look, dark or light, or a compact list — or the <strong>Classic</strong> widget of 1.8 with everything it had, shown below.</p>
+    <p>Turn it on in Settings or with <strong>Ctrl+Alt+W</strong>. Two looks, <strong>Cards</strong> and <strong>Gauges</strong>, dark or light, and a compact list when there's little room.</p>
   </div>
   <figure class="wide plain"><img src="img/widget-cards.png" width="1380" height="558" alt="The widget's Cards look, dark and light, and its compact list"></figure>
+  <figure class="wide plain"><img src="img/widget-gauges.png" width="1008" height="582" alt="The widget's Gauges look, dark and light: processor, graphics, memory and drive C: as dials" style="max-width: 1008px; margin-top: 16px"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
 
 <section>
   <div class="intro">
-    <h2>Everything at a glance</h2>
-    <p>Every value is coloured on one cool-to-hot scale, so a red number means "look here" whatever it measures. The Classic widget shows all of it at once:</p>
+    <h2>What it watches</h2>
+    <p>Every value is coloured on one cool-to-hot scale, so a red number means "look here" whatever it measures.</p>
   </div>
   <div class="groups">
     <div style="--dot: var(--cool)">
-      <figure class="slice"><img src="img/glance-load.png" width="496" height="308" alt="Cores, memory, graphics and disk rows of the widget"></figure>
       <h3>Load</h3>
       <ul>
-        <li><strong>Processor</strong> with a one-minute histogram, clock and power</li>
-        <li><strong>Every core</strong> as its own bar</li>
+        <li><strong>Processor</strong>: load, clock, power and every core as its own bar</li>
         <li><strong>Memory, graphics, disks</strong> — USB sticks show up by themselves</li>
-        <li><strong>Top programs</strong> by load: click the CPU block, and close one right there</li>
+        <li><strong>Programs</strong>: see what loads the PC, and close it right there</li>
       </ul>
     </div>
     <div style="--dot: var(--warm)">
-      <figure class="slice"><img src="img/glance-sensors.png" width="496" height="276" alt="Temperature, battery and SSD rows of the widget"></figure>
       <h3>Sensors</h3>
       <ul>
         <li><strong>CPU, GPU and SSD temperature</strong></li>
@@ -351,7 +286,6 @@
       </ul>
     </div>
     <div style="--dot: var(--max)">
-      <figure class="slice"><img src="img/glance-network.png" width="496" height="188" alt="Network graph, ping and disk activity rows of the widget"></figure>
       <h3>Network</h3>
       <ul>
         <li><strong>Download and upload</strong> with a one-minute graph</li>
@@ -365,31 +299,12 @@
 
 <div class="meter" aria-hidden="true"></div>
 
-<section aria-labelledby="shape-title">
-  <div class="intro">
-    <h2 id="shape-title">Any shape</h2>
-    <p>Drag the widget's right edge, its bottom edge or its corner. Taller, the graphs grow; wider, the readings move into <strong>two or three columns</strong>. Ctrl + mouse wheel makes all of it, text included, bigger or smaller. Try it here: drag the bar on the widget's edge.</p>
-  </div>
-  <div class="stage" id="stage">
-    <div class="frame" id="frame">
-      <img id="shape" src="img/shape-264.png" width="528" height="1188" alt="The widget, 264 px wide: one column">
-      <button class="edge" id="edge" type="button" aria-label="Drag to make the widget wider or narrower"></button>
-    </div>
-  </div>
-  <div class="controls">
-    <label>Width <input type="range" id="width" min="0" max="5" step="1" value="0" aria-describedby="readout"></label>
-    <div class="readout" id="readout" aria-live="polite">264 px<span>one column</span></div>
-  </div>
-</section>
-
-<div class="meter" aria-hidden="true"></div>
-
 <section>
   <div class="intro">
     <h2>Tray and taskbar</h2>
     <p>Up to three numbers in the tray on coloured squares — CPU, temperature, memory, graphics. Hover one for a card with the details, click it to open the window. The mini panel on the taskbar shows the same card.</p>
   </div>
-  <figure class="wide plain"><img src="img/tray-card.png" width="1118" height="330" alt="Tray icons 12, 42, 97 and 66 degrees, and the processor card in dark and light: load, temperature, clock, busiest program"></figure>
+  <figure class="wide plain"><img src="img/tray-card.png" width="1118" height="405" alt="Tray icons 12, 42, 97 and 66 degrees, and the processor card in dark and light: load, temperature, clock, busiest program"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
@@ -409,7 +324,21 @@
 <div class="meter" aria-hidden="true"></div>
 
 <section>
-  <figure class="wide"><img src="img/report.png" width="1280" height="800" alt="A game session's report: average FPS 52, 1% low 37, stutters under 0.1%, this game session by session, charts of FPS and frame time, and what limits the FPS: the graphics card"></figure>
+  <div class="intro">
+    <h2>Why did it lag?</h2>
+    <p>After a game the report lists every FPS drop with its most likely cause: <strong>heat</strong>, <strong>another program</strong>, memory, the drive, the network, or the processor or graphics card at its limit. The ping, its spikes and the lost packets are there too.</p>
+  </div>
+  <figure class="wide"><img src="img/report.png" width="1280" height="800" alt="A game session's report: average FPS 111, 1% low 45, and five FPS drops with their causes: another program, heat, the drive, a ping spike, the game itself"></figure>
+</section>
+
+<div class="meter" aria-hidden="true"></div>
+
+<section>
+  <div class="intro">
+    <h2>Is the PC all right?</h2>
+    <p>One score out of 100, with tips on cooling, the battery, the SSD, free space, Windows errors and the graphics driver. Next to it: a <strong>cooling check</strong> that loads the PC for a few minutes and stops by itself if it gets too hot, the battery's wear month by month, an <strong>internet speed test</strong>, and a clean-up of drive C: that asks before deleting.</p>
+  </div>
+  <figure class="wide"><img src="img/hardware.png" width="1280" height="800" alt="The Hardware page: PC health 95 out of 100, with the graphics driver, battery, disks, free space and Windows errors checked"></figure>
 </section>
 
 <div class="meter" aria-hidden="true"></div>
@@ -417,13 +346,13 @@
 <section>
   <div class="intro">
     <h2>Make it yours</h2>
-    <p>A light or dark window. For the widget: Cards or Classic, three palettes or two colours of your own, any size from 80 to 200%, a compact mode, any opacity; pin it to the desktop or keep it on top. Two profiles, Work and Game, each with its own look — Game turns on by itself while you play. The interface speaks English, Ukrainian, German and Russian.</p>
+    <p>A light or dark window. For the widget: Cards or Gauges, three palettes or two colours of your own, any size from 80 to 200%, a compact mode, any opacity; pin it to the desktop or keep it on top. Two profiles, Work and Game, each with its own look — Game turns on by itself while you play. The interface speaks English, Ukrainian, German and Russian.</p>
   </div>
   <div class="themes">
-    <figure><img src="img/theme-heat.png" width="528" height="356" alt="Compact widget, Warm palette"><figcaption>Warm</figcaption></figure>
-    <figure><img src="img/theme-neon.png" width="528" height="356" alt="Compact widget, Neon palette"><figcaption>Neon</figcaption></figure>
-    <figure><img src="img/theme-ice.png" width="528" height="356" alt="Compact widget, Ice palette"><figcaption>Ice</figcaption></figure>
-    <figure><img src="img/theme-custom.png" width="528" height="356" alt="Compact widget, custom colours"><figcaption>Your colours</figcaption></figure>
+    <figure><img src="img/theme-heat.png" width="528" height="320" alt="Compact widget, Warm palette"><figcaption>Warm</figcaption></figure>
+    <figure><img src="img/theme-neon.png" width="528" height="320" alt="Compact widget, Neon palette"><figcaption>Neon</figcaption></figure>
+    <figure><img src="img/theme-ice.png" width="528" height="320" alt="Compact widget, Ice palette"><figcaption>Ice</figcaption></figure>
+    <figure><img src="img/theme-custom.png" width="528" height="320" alt="Compact widget, custom colours"><figcaption>Your colours</figcaption></figure>
   </div>
 </section>
 
@@ -432,7 +361,7 @@
 <section>
   <h2>Install</h2>
   <ol class="steps">
-    <li><div><b>Download PC-Monitor-Setup.exe</b><span>It installs for your user only — no admin rights needed. Have 1.8? It updates itself to 2.0 and keeps your settings.</span></div></li>
+    <li><div><b>Download PC-Monitor-Setup.exe</b><span>It installs for your user only — no admin rights needed. Have 1.8? It updates itself to 2.1 and keeps your settings.</span></div></li>
     <li><div><b>Run it.</b><span>The program isn't signed yet (see the <a href="#code-signing-policy">code signing policy</a>), so Windows may say "Windows protected your PC": click "More info", then "Run anyway". On a fresh Windows 11, Smart App Control may block it outright until the releases are signed. The source code is all on GitHub.</span></div></li>
     <li><div><b>Turn on temperatures if you want them.</b><span>PC Monitor → Settings → "Startup and closing" → "Admin rights (temperatures)": Windows gives CPU temperatures only to programs running as administrator. On some PCs the processor also needs the free PawnIO driver.</span></div></li>
   </ol>
@@ -443,7 +372,7 @@
 <section class="policy" id="code-signing-policy">
   <h2>Code signing policy</h2>
   <p>The releases are not code-signed yet, so Windows SmartScreen may warn about them and Smart App Control on a fresh Windows 11 may block them. Every release is built by GitHub Actions from a tagged commit of the public repository — nothing is built or signed by hand. Committers, reviewers and approvers: <a href="https://github.com/vladZah403">vladZah403</a>.</p>
-  <p><strong>Privacy.</strong> PC Monitor sends nothing about you or your PC anywhere. It goes online only to ask GitHub whether a new release is out (every 6 hours, can be switched off), to download one when you click "update", and to ping the address you chose (1.1.1.1 by default). Settings, history and game sessions stay on your PC. Updates are installed only if they carry the release signature.</p>
+  <p><strong>Privacy.</strong> PC Monitor sends nothing about you or your PC anywhere. It goes online only to ask GitHub whether a new release is out (every 6 hours, can be switched off), to download one when you click "update", to ping the address you chose (1.1.1.1 by default), and for the speed test, when you start it, through Cloudflare. Settings, history and game sessions stay on your PC. Updates are installed only if they carry the release signature.</p>
 </section>
 
 <footer>
@@ -473,70 +402,6 @@
       m.appendChild(seg);
     }
   });
-
-  // "Any shape": the real widget rendered at six widths; dragging its edge (or the
-  // slider) picks the one that fits, so the readings jump into 2 and 3 columns
-  const widths = [264, 352, 440, 528, 660, 792];
-  const words = ["one column", "one column", "one column", "two columns", "two columns", "three columns"];
-  const stage = document.getElementById("stage"), frame = document.getElementById("frame");
-  const img = document.getElementById("shape"), edge = document.getElementById("edge");
-  const range = document.getElementById("width"), readout = document.getElementById("readout");
-  widths.forEach(w => { const pre = new Image(); pre.src = `img/shape-${w}.png`; });
-  let step = 0, touched = false;
-  const show = i => {
-    step = Math.max(0, Math.min(widths.length - 1, i));
-    const w = widths[step];
-    img.src = `img/shape-${w}.png`;
-    img.alt = `The widget, ${w} px wide: ${words[step]}`;
-    frame.style.width = w + "px";
-    range.value = step;
-    readout.innerHTML = `${w} px<span>${words[step]}</span>`;
-  };
-  const nearest = px => widths.reduce((best, w, i) => (w <= px ? i : best), 0);
-  const room = () => {
-    const cs = getComputedStyle(stage);
-    return stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  };
-  // the mouse's distance from the widget's left side, in the widget's own px; on a
-  // screen narrower than 792 px the six widths are spread over the room there is
-  const widgetPx = x => {
-    const px = x - frame.getBoundingClientRect().left, avail = room();
-    const lo = widths[0], hi = widths[widths.length - 1];
-    if (avail >= hi) return px;
-    const d0 = Math.min(lo, avail);
-    return lo + (px - d0) / Math.max(1, avail - d0) * (hi - lo);
-  };
-  let dragging = false;
-  edge.addEventListener("pointerdown", e => {
-    touched = dragging = true;
-    edge.setPointerCapture(e.pointerId);
-    stage.classList.add("dragging");
-  });
-  edge.addEventListener("pointermove", e => {
-    if (!dragging) return;
-    const i = nearest(widgetPx(e.clientX));
-    if (i !== step) show(i);
-  });
-  const stop = () => { dragging = false; stage.classList.remove("dragging"); };
-  edge.addEventListener("pointerup", stop);
-  edge.addEventListener("pointercancel", stop);
-  edge.addEventListener("keydown", e => {
-    if (e.key === "ArrowRight" || e.key === "ArrowUp") { touched = true; show(step + 1); e.preventDefault(); }
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") { touched = true; show(step - 1); e.preventDefault(); }
-  });
-  range.addEventListener("input", () => { touched = true; show(+range.value); });
-
-  // once, when the demo first comes into view: widen it to three columns and back,
-  // so it's clear what dragging does (not with reduced motion, not after a touch)
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!calm && "IntersectionObserver" in window) {
-    const seen = new IntersectionObserver(entries => {
-      if (!entries.some(e => e.isIntersecting)) return;
-      seen.disconnect();
-      [1, 2, 3, 4, 5, 5, 3, 0].forEach((i, k) => setTimeout(() => { if (!touched) show(i); }, 500 + k * 420));
-    }, { threshold: 0.6 });
-    seen.observe(stage);
-  }
 </script>
 </body>
 </html>
