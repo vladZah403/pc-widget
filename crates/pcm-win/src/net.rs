@@ -4,14 +4,17 @@
 
 use std::ptr::null_mut;
 
+use pcm_core::link::Link;
 use pcm_core::model::Net;
 use pcm_core::rate::Rate;
 use windows_sys::Win32::NetworkManagement::IpHelper::*;
 
+use crate::wifi::Wlan;
 use crate::{from_wide_ptr, now_s};
 
 const IF_OPER_UP: i32 = 1;
 const IF_TYPE_SOFTWARE_LOOPBACK: u32 = 24;
+const IF_TYPE_IEEE80211: u32 = 71;
 const AF_INET: u16 = 2;
 
 /// Physical adapters that are up: (LUID, received bytes, sent bytes). Not
@@ -38,9 +41,32 @@ fn physical() -> Option<Vec<(u64, u64, u64)>> {
     Some(out)
 }
 
+/// The adapter the PC is online through.
+#[derive(Default)]
+struct Main {
+    luid: u64,
+    /// "Wi-Fi"
+    name: String,
+    ipv4: Option<String>,
+    gateway: Option<String>,
+}
+
+/// The IPv4 address in a SOCKADDR (null and IPv6: None).
+///
+/// # Safety
+/// `sa` must be null or point to a SOCKADDR.
+unsafe fn ipv4_of(sa: *const u8) -> Option<String> {
+    // SOCKADDR_IN: family (u16), port (u16), address (4 bytes)
+    if sa.is_null() || unsafe { *(sa as *const u16) } != AF_INET {
+        return None;
+    }
+    let b = unsafe { std::slice::from_raw_parts(sa.add(4), 4) };
+    Some(format!("{}.{}.{}.{}", b[0], b[1], b[2], b[3]))
+}
+
 /// The physical adapter (of `luids`) with an IPv4 default gateway, the
-/// lowest metric winning: its name ("Wi-Fi") and IPv4 address.
-fn main_adapter(luids: &[u64]) -> Option<(String, Option<String>)> {
+/// lowest metric winning.
+fn main_adapter(luids: &[u64]) -> Option<Main> {
     let flags = GAA_FLAG_INCLUDE_GATEWAYS
         | GAA_FLAG_SKIP_ANYCAST
         | GAA_FLAG_SKIP_MULTICAST
@@ -56,44 +82,68 @@ fn main_adapter(luids: &[u64]) -> Option<(String, Option<String>)> {
             _ => return None,
         }
     }
-    let mut best: Option<(u32, String, Option<String>)> = None;
+    let mut best: Option<(u32, Main)> = None;
     let mut p = buf.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;
     while !p.is_null() {
         let a = unsafe { &*p };
         p = a.Next;
         // an IPv4 default gateway: Teredo and other tunnels have only IPv6 ones
         let mut gw = a.FirstGatewayAddress;
-        let mut ipv4_gateway = false;
-        while !gw.is_null() {
+        let mut gateway = None;
+        while !gw.is_null() && gateway.is_none() {
             let g = unsafe { &*gw };
             gw = g.Next;
-            let sa = g.Address.lpSockaddr as *const u16;
-            if !sa.is_null() && unsafe { *sa } == AF_INET {
-                ipv4_gateway = true;
-            }
+            gateway = unsafe { ipv4_of(g.Address.lpSockaddr as *const u8) };
         }
-        if a.OperStatus != IF_OPER_UP || !ipv4_gateway || !luids.contains(&unsafe { a.Luid.Value }) {
+        let luid = unsafe { a.Luid.Value };
+        if a.OperStatus != IF_OPER_UP || gateway.is_none() || !luids.contains(&luid) {
             continue;
         }
         let name = unsafe { from_wide_ptr(a.FriendlyName) }.unwrap_or_default();
         let mut ipv4 = None;
         let mut u = a.FirstUnicastAddress;
-        while !u.is_null() {
+        while !u.is_null() && ipv4.is_none() {
             let addr = unsafe { &*u };
             u = addr.Next;
-            let sa = addr.Address.lpSockaddr as *const u8;
-            // SOCKADDR_IN: family (u16), port (u16), address (4 bytes)
-            if !sa.is_null() && unsafe { *(sa as *const u16) } == AF_INET {
-                let b = unsafe { std::slice::from_raw_parts(sa.add(4), 4) };
-                ipv4 = Some(format!("{}.{}.{}.{}", b[0], b[1], b[2], b[3]));
-                break;
-            }
+            ipv4 = unsafe { ipv4_of(addr.Address.lpSockaddr as *const u8) };
         }
-        if best.as_ref().is_none_or(|(m, _, _)| a.Ipv4Metric < *m) {
-            best = Some((a.Ipv4Metric, name, ipv4));
+        if best.as_ref().is_none_or(|(m, _)| a.Ipv4Metric < *m) {
+            best = Some((a.Ipv4Metric, Main { luid, name, ipv4, gateway }));
         }
     }
-    best.map(|(_, n, ip)| (n, ip))
+    best.map(|(_, m)| m)
+}
+
+/// How the adapter is connected: its speed and, over Wi-Fi, the signal.
+/// The WLAN session is opened when first needed, and again if it fails.
+fn link_of(luid: u64, wlan: &mut Option<Wlan>) -> Option<Link> {
+    let mut row: MIB_IF_ROW2 = unsafe { std::mem::zeroed() };
+    row.InterfaceLuid.Value = luid;
+    if unsafe { GetIfEntry2(&mut row) } != 0 || row.OperStatus != IF_OPER_UP {
+        return None;
+    }
+    let mut l = Link {
+        wifi: row.Type == IF_TYPE_IEEE80211,
+        // unknown is 0 or all ones
+        mbps: u32::try_from(row.ReceiveLinkSpeed / 1_000_000).ok().filter(|m| *m > 0),
+        ..Link::default()
+    };
+    if l.wifi {
+        if wlan.is_none() {
+            *wlan = Wlan::open();
+        }
+        if let Some(w) = wlan {
+            l.dbm = w.rssi(&row.InterfaceGuid);
+            l.channel = w.channel(&row.InterfaceGuid);
+            if l.dbm.is_none() {
+                l.quality = w.quality(&row.InterfaceGuid);
+            }
+            if l.percent().is_none() && l.channel.is_none() {
+                *wlan = None; // the service may have been restarted
+            }
+        }
+    }
+    Some(l)
 }
 
 /// Received and sent bytes of these adapters, None if one has gone or is down.
@@ -115,12 +165,13 @@ fn counters(luids: &[u64]) -> Option<(u64, u64)> {
 /// virtual adapter and filter, ~100 rows) and the addresses cost ~2 ms,
 /// a row each second ~0.05 ms.
 const ADAPTERS_EVERY_S: f64 = 30.0;
+/// The signal changes slowly, and the WLAN service is another process.
+const LINK_EVERY_S: f64 = 5.0;
 
 struct Adapters {
     at: f64,
     luids: Vec<u64>,
-    name: Option<String>,
-    ipv4: Option<String>,
+    main: Option<Main>,
 }
 
 #[derive(Default)]
@@ -128,6 +179,9 @@ pub struct NetReader {
     down: Rate,
     up: Rate,
     adapters: Option<Adapters>,
+    wlan: Option<Wlan>,
+    link: Option<Link>,
+    link_at: f64,
 }
 
 impl NetReader {
@@ -144,14 +198,29 @@ impl NetReader {
                 // other adapters, other counters: no speed from the old ones
                 (self.down, self.up) = (Rate::default(), Rate::default());
             }
-            let (name, ipv4) = main_adapter(&luids).map_or((None, None), |(n, ip)| (Some(n), ip));
+            let main = main_adapter(&luids);
+            let luid = |m: &Option<Main>| m.as_ref().map(|m| m.luid);
+            if self.adapters.as_ref().is_none_or(|a| luid(&a.main) != luid(&main)) {
+                self.link_at = 0.0; // another way online: its link right away
+            }
             sums = Some((list.iter().map(|a| a.1).sum(), list.iter().map(|a| a.2).sum()));
-            self.adapters = Some(Adapters { at: t, luids, name, ipv4 });
+            self.adapters = Some(Adapters { at: t, luids, main });
         }
         let (down_total, up_total) = sums?;
         let down = self.down.update(t, down_total);
         let up = self.up.update(t, up_total);
-        let a = self.adapters.as_ref()?;
-        Some(Net { down_bps: down?, up_bps: up?, adapter: a.name.clone(), ipv4: a.ipv4.clone() })
+        let main = self.adapters.as_ref()?.main.as_ref();
+        if self.link_at == 0.0 || t - self.link_at >= LINK_EVERY_S {
+            self.link_at = t;
+            self.link = main.and_then(|m| link_of(m.luid, &mut self.wlan));
+        }
+        Some(Net {
+            down_bps: down?,
+            up_bps: up?,
+            adapter: main.map(|m| m.name.clone()),
+            ipv4: main.and_then(|m| m.ipv4.clone()),
+            gateway: main.and_then(|m| m.gateway.clone()),
+            link: self.link.clone(),
+        })
     }
 }

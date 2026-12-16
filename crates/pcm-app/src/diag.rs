@@ -252,6 +252,18 @@ pub fn run(args: &[String]) -> i32 {
                 opt(n.adapter.clone(), ""),
                 opt(n.ipv4.clone(), "")
             );
+            if let Some(l) = &n.link {
+                let _ = writeln!(
+                    w,
+                    "link: {} signal {} {} channel {} speed {} router {}",
+                    if l.wifi { "wi-fi" } else { "cable" },
+                    opt(l.percent(), "%"),
+                    opt(l.dbm, " dBm"),
+                    opt(l.channel, ""),
+                    opt(l.mbps, " Mbit/s"),
+                    opt(n.gateway.as_ref().and_then(|g| ping::Pinger::new()?.ping(g, 500)), " ms")
+                );
+            }
         }
         None => {
             let _ = writeln!(w, "net: -");

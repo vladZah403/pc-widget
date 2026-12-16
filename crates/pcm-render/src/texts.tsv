@@ -747,3 +747,14 @@ Windows спрашивает разрешение администратора�
 для всех пользователей	for all users	для всіх користувачів	für alle Benutzer
 задано администратором	set by the administrator	задано адміністратором	vom Administrator festgelegt
 Изменения сработают при следующем входе в Windows. Сам PC Monitor включается в Настройках → Запуск и закрытие	Changes take effect the next time you sign in to Windows. PC Monitor itself is switched on in Settings → Startup and closing	Зміни спрацюють під час наступного входу у Windows. Сам PC Monitor вмикається в Налаштуваннях → Запуск і закриття	Änderungen wirken bei der nächsten Windows-Anmeldung. PC Monitor selbst wird in Einstellungen → Start und Schließen eingeschaltet
+Слабый сигнал Wi-Fi: подойди ближе к роутеру	Weak Wi-Fi signal: move closer to the router	Слабкий сигнал Wi-Fi: підійди ближче до роутера	Schwaches WLAN-Signal: näher an den Router gehen
+Тормозит связь с роутером, а не интернет	The link to the router is slow, not the internet	Гальмує зв'язок із роутером, а не інтернет	Die Verbindung zum Router ist langsam, nicht das Internet
+Роутер отвечает быстро: тормозит интернет	The router answers fast: the internet is slow	Роутер відповідає швидко: гальмує інтернет	Der Router antwortet schnell: Das Internet ist langsam
+Роутер отвечает, а {host} нет	The router answers, {host} doesn't	Роутер відповідає, а {host} ні	Der Router antwortet, {host} nicht
+роутер {v} мс	router {v} ms	роутер {v} мс	Router {v} ms
+Кабель	Cable	Кабель	Kabel
+{p}% ({v} дБм)	{p}% ({v} dBm)	{p}% ({v} дБм)	{p}% ({v} dBm)
+Сигнал Wi-Fi	Wi-Fi signal	Сигнал Wi-Fi	WLAN-Signal
+Канал	Channel	Канал	Kanal
+Скорость связи с роутером	Link speed to the router	Швидкість зв'язку з роутером	Verbindung zum Router
+Пинг до роутера	Ping to the router	Пінг до роутера	Ping zum Router

@@ -33,6 +33,7 @@ pub mod startup;
 pub mod system;
 pub mod taskbar;
 pub mod thermal;
+pub mod wifi;
 
 /// A NUL-terminated UTF-16 copy of `s` for the W functions.
 pub(crate) fn wide(s: &str) -> Vec<u16> {

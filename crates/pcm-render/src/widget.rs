@@ -145,6 +145,9 @@ pub struct Data {
     pub mem_sticks: Vec<u64>,
     /// The main adapter's IPv4 address.
     pub net_ip: Option<String>,
+    /// The connection to the router: Wi-Fi's signal, speed, pings.
+    #[serde(default)]
+    pub link: Option<pcm_core::link::Link>,
     /// Processes running (while the window asks for the process list).
     pub proc_count: Option<u32>,
     /// The fans' names, as `fans`.
@@ -344,6 +347,16 @@ pub fn sample_data() -> Data {
         ping: Some(23),
         ping_ready: true,
         ping_host: "1.1.1.1".into(),
+        link: Some(pcm_core::link::Link {
+            wifi: true,
+            dbm: Some(-58),
+            quality: None,
+            channel: Some(44),
+            mbps: Some(433),
+            router_ms: Some(2),
+            ping_ms: Some(23),
+            asked: true,
+        }),
         procs: None,
         procs_armed: None,
         keep_running: vec![],

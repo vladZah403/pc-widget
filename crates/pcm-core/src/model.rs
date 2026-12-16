@@ -171,6 +171,10 @@ pub struct Net {
     pub up_bps: f64,
     pub adapter: Option<String>,
     pub ipv4: Option<String>,
+    /// The router's address.
+    pub gateway: Option<String>,
+    /// The connection to the router (its pings are measured elsewhere).
+    pub link: Option<crate::link::Link>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

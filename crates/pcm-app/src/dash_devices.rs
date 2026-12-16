@@ -5,6 +5,7 @@
 
 use eframe::egui;
 use egui::{Align2, Color32, Painter, Pos2, Rect, Shape, Stroke, Ui, pos2, vec2};
+use pcm_core::link::{Signal, band, blame, signal};
 use pcm_render::format::{dec, fmt_disk, fmt_left, fmt_mem, fmt_speed, fmt_uptime, tr, trf};
 use pcm_render::theme::Scale;
 use pcm_render::widget::Data;
@@ -855,7 +856,9 @@ fn temp(t: Option<f32>, approx: bool, sc: &Scale) -> (String, Color32) {
 fn heights(d: &Data) -> [f32; 7] {
     let drives = d.disks.len() as f32 * 46.0 + d.drives.len() as f32 * 44.0;
     let fans = d.fans.len().min(4) as f32 * 24.0;
-    [270.0, 270.0, 240.0, (100.0 + drives).max(240.0), 240.0, 240.0, 220.0 + fans]
+    let link = link_rows(d, pal().text).len() as f32 * 24.0;
+    let net = 240.0 + if link > 0.0 { link + 12.0 } else { 0.0 };
+    [270.0, 270.0, 240.0, (100.0 + drives).max(240.0), net, 240.0, 220.0 + fans]
 }
 
 pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>, stop_at: f32) {
@@ -863,7 +866,12 @@ pub fn ui(ui: &mut Ui, d: Option<&Data>, sc: Option<&Scale>, stop_at: f32) {
         ui.label(egui::RichText::new(tr("Жду данные от виджета…")).color(pal().dim));
         return;
     };
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+    // test runs may ask for a place further down
+    if let Some(y) = std::env::var("PCM_DEVICES_SCROLL").ok().and_then(|v| v.parse().ok()) {
+        area = area.vertical_scroll_offset(y);
+    }
+    area.show(ui, |ui| {
         let w = ui.available_width();
         let cols = if w >= 980.0 { 2 } else { 1 };
         let cw = (w - GAP * (cols - 1) as f32) / cols as f32;
@@ -1118,6 +1126,47 @@ fn fmt_tb(bytes: u64) -> String {
     }
 }
 
+/// The way to the router, a row a reading; the last one says whose fault a
+/// slow ping is. `good`: the colour of a good signal.
+fn link_rows(d: &Data, good: Color32) -> Vec<(String, String, Color32)> {
+    let Some(l) = &d.link else { return Vec::new() };
+    let mut rows = Vec::new();
+    if let Some(pct) = l.percent() {
+        let col = match signal(pct) {
+            Signal::Good => good,
+            Signal::Fair => pal().warn,
+            Signal::Weak => pal().hot,
+        };
+        let v = match l.dbm {
+            Some(v) => {
+                let v = v.to_string().replace('-', "−");
+                trf("{p}% ({v} дБм)", &[("p", pct.to_string()), ("v", v)])
+            }
+            None => format!("{pct}%"),
+        };
+        rows.push((tr("Сигнал Wi-Fi"), v, col));
+    }
+    if let Some(c) = l.channel {
+        let v = match band(c, l.mbps) {
+            Some(b) => format!("{c} · {}", trf("{v} ГГц", &[("v", dec(b.to_string()))])),
+            None => c.to_string(),
+        };
+        rows.push((tr("Канал"), v, pal().text));
+    }
+    if let Some(m) = l.mbps {
+        rows.push((tr("Скорость связи с роутером"), format!("{m} {}", tr("Мбит/с")), pal().text));
+    }
+    if let Some(ms) = l.router_ms {
+        rows.push((tr("Пинг до роутера"), trf("{v} мс", &[("v", ms.to_string())]), pal().text));
+    }
+    if blame(l).is_some()
+        && let Some((t, col)) = crate::dash_kit::link_line(l, &d.ping_host)
+    {
+        rows.push((String::new(), t, col));
+    }
+    rows
+}
+
 fn network(p: &Painter, r: Rect, d: &Data, sc: &Scale) {
     let sub = d.net_ip.clone().unwrap_or_default();
     head(p, r, icon::NET, &tr("Сеть"), &sub);
@@ -1152,7 +1201,14 @@ fn network(p: &Painter, r: Rect, d: &Data, sc: &Scale) {
             col,
         );
     }
-    let g = Rect::from_min_max(pos2(x0, r.top() + 150.0), pos2(x1, r.bottom() - 18.0));
+    let rows = link_rows(d, pal().good);
+    let mut y = r.top() + 126.0;
+    for (label, value, col) in &rows {
+        kv(p, x0, x1, y, label, value, *col);
+        y += 24.0;
+    }
+    let top = if rows.is_empty() { r.top() + 150.0 } else { y + 36.0 };
+    let g = Rect::from_min_max(pos2(x0, top), pos2(x1, r.bottom() - 18.0));
     let down: Vec<f32> = d.net_hist.iter().map(|v| v.0 as f32).collect();
     let up: Vec<f32> = d.net_hist.iter().map(|v| v.1 as f32).collect();
     p.text(

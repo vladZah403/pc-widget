@@ -7,6 +7,9 @@ use egui::{
     Align2, Color32, CursorIcon, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Ui, pos2, vec2,
 };
 
+use pcm_core::link::{Blame, Link, Signal, blame, signal};
+use pcm_render::format::{tr, trf};
+
 use crate::dash_home::{alpha, bold, fit, icon_font, pal, panel, text_font};
 
 pub const GAP: f32 = 16.0;
@@ -156,6 +159,34 @@ pub fn dial(
     let uh = u.size().y;
     p.galley(pos2(x, top), g, color);
     p.galley(pos2(x + gw + 2.0, top + gh * 0.80 - uh), u, pal().dim);
+}
+
+/// The connection to the router in one line: "Wi-Fi 84% · 433 Мбит/с ·
+/// роутер 2 мс", or whose fault a slow ping is; and the line's colour.
+pub fn link_line(l: &Link, host: &str) -> Option<(String, Color32)> {
+    if let Some(b) = blame(l) {
+        let t = match b {
+            Blame::Signal => tr("Слабый сигнал Wi-Fi: подойди ближе к роутеру"),
+            Blame::Router => tr("Тормозит связь с роутером, а не интернет"),
+            Blame::Internet => tr("Роутер отвечает быстро: тормозит интернет"),
+            Blame::NoAnswer => trf("Роутер отвечает, а {host} нет", &[("host", host.to_string())]),
+        };
+        return Some((t, pal().warn));
+    }
+    let mut parts = Vec::new();
+    match (l.wifi, l.percent()) {
+        (true, Some(p)) => parts.push(format!("Wi-Fi {p}%")),
+        (true, None) => parts.push("Wi-Fi".to_string()),
+        (false, _) => parts.push(tr("Кабель")),
+    }
+    if let Some(m) = l.mbps {
+        parts.push(format!("{m} {}", tr("Мбит/с")));
+    }
+    if let Some(ms) = l.router_ms {
+        parts.push(trf("роутер {v} мс", &[("v", ms.to_string())]));
+    }
+    let weak = l.percent().is_some_and(|p| signal(p) == Signal::Weak);
+    (parts.len() > 1).then(|| (parts.join(" · "), if weak { pal().warn } else { pal().dim }))
 }
 
 /// An on/off switch that slides (`r` about 38 × 22).

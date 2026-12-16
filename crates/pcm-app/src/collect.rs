@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use pcm_core::link::{Link, Recent};
 use pcm_core::model::{Snapshot, Temp};
 use pcm_core::processes::{KEEP_RUNNING, Tracker};
 use pcm_core::{merge, sensors};
@@ -32,6 +33,8 @@ pub struct Shared {
     pub game_pid: AtomicU32,
     pub stop: AtomicBool,
     pub ping_host: Mutex<String>,
+    /// The router's address, to tell its delay from the internet's.
+    pub gateway: Mutex<Option<String>>,
     /// The program's own PIDs (it and its helper), never offered for closing.
     pub pids: Mutex<Vec<u32>>,
 }
@@ -49,6 +52,7 @@ impl Shared {
             game_pid: AtomicU32::new(0),
             stop: AtomicBool::new(false),
             ping_host: Mutex::new(ping_host),
+            gateway: Mutex::new(None),
             pids: Mutex::new(vec![std::process::id()]),
         })
     }
@@ -61,17 +65,48 @@ fn push<T>(q: &mut VecDeque<T>, v: T) {
     }
 }
 
+/// What the ping thread found.
+#[derive(Clone, Default)]
+struct Pings {
+    ready: bool,
+    ms: Option<u32>,
+    host: String,
+    /// The usual ones of the last ten seconds.
+    usual: Option<u32>,
+    router: Option<u32>,
+    asked: bool,
+}
+
 /// Ping on its own thread: a host that doesn't answer takes a whole second.
-fn start_ping(shared: Arc<Shared>, out: Arc<Mutex<(bool, Option<u32>, String)>>) {
+fn start_ping(shared: Arc<Shared>, out: Arc<Mutex<Pings>>) {
     std::thread::Builder::new()
         .name("ping".into())
         .spawn(move || {
             let Some(p) = ping::Pinger::new() else { return };
+            let (mut far, mut near) = (Recent::default(), Recent::default());
+            let (mut last_host, mut last_gateway) = (String::new(), None);
             while !shared.stop.load(Ordering::Relaxed) {
                 let host = shared.ping_host.lock().map(|h| h.clone()).unwrap_or_default();
+                let gateway = shared.gateway.lock().map(|g| g.clone()).unwrap_or_default();
+                if host != last_host || gateway != last_gateway {
+                    far.clear(); // another address or network: nothing to compare with
+                    near.clear();
+                    (last_host, last_gateway) = (host.clone(), gateway.clone());
+                }
                 let ms = p.ping(&host, 1000);
+                far.add(ms);
+                if let Some(g) = &gateway {
+                    near.add(p.ping(g, 500));
+                }
                 if let Ok(mut o) = out.lock() {
-                    *o = (true, ms, host);
+                    *o = Pings {
+                        ready: true,
+                        ms,
+                        host,
+                        usual: far.usual(),
+                        router: near.usual(),
+                        asked: far.enough(),
+                    };
                 }
                 std::thread::sleep(Duration::from_secs(2));
             }
@@ -84,7 +119,7 @@ pub fn start(shared: Arc<Shared>) {
 }
 
 fn run(shared: Arc<Shared>) {
-    let ping = Arc::new(Mutex::new((false, None, String::new())));
+    let ping = Arc::new(Mutex::new(Pings::default()));
     start_ping(shared.clone(), ping.clone());
 
     let mut cpu = cpu::CpuReader::new();
@@ -165,6 +200,11 @@ fn run(shared: Arc<Shared>) {
         s.drives = drives.clone();
         s.disk_io = disk_io.as_mut().and_then(|d| d.read());
         s.net = net.read();
+        if let (Some(n), Ok(mut g)) = (&s.net, shared.gateway.lock())
+            && *g != n.gateway
+        {
+            *g = n.gateway.clone();
+        }
         if due(battery_t, 5) {
             battery = battery::read();
             battery_t = Some(now);
@@ -262,7 +302,8 @@ fn run(shared: Arc<Shared>) {
         push(&mut io_hist, s.disk_io.as_ref().map_or(0.0, |d| (d.read_bps + d.write_bps) as f32));
         let (own_cpu, own_mem) = own.read();
         let gpu_temp = g.and_then(|g| g.temp);
-        let (ping_ready, ping_ms, ping_host) = ping.lock().map(|p| p.clone()).unwrap_or_default();
+        let Pings { ready: ping_ready, ms: ping_ms, host: ping_host, usual, router, asked } =
+            ping.lock().map(|p| p.clone()).unwrap_or_default();
         let ssd_temp = s.drives.iter().filter_map(|d| d.temp).reduce(f32::max);
         spans.add("cpu", s.cpu.temp.map(|t| t.celsius));
         spans.add("gpu", gpu_temp.filter(|t| !t.approx).map(|t| t.celsius));
@@ -347,6 +388,12 @@ fn run(shared: Arc<Shared>) {
             mem_speed: sticks.iter().find_map(|m| m.speed_mts),
             mem_sticks: sticks.iter().map(|m| m.size).collect(),
             net_ip: s.net.as_ref().and_then(|n| n.ipv4.clone()),
+            link: s.net.as_ref().and_then(|n| n.link.clone()).map(|l| Link {
+                router_ms: router,
+                ping_ms: usual,
+                asked,
+                ..l
+            }),
             proc_count,
             fan_names: s.fans.iter().take(3).map(|f| f.name.clone()).collect(),
             windows: windows.clone(),

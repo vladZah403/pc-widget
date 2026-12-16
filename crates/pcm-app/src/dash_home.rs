@@ -1313,7 +1313,13 @@ impl HomeTab {
                 &[(v.clone(), num_font(24.0), *col), (unit.clone(), text_font(12.5), pal().dim)],
             );
         }
-        let g = Rect::from_min_max(pos2(left, r.top() + 116.0), pos2(r.right() - 18.0, r.bottom() - 18.0));
+        let mut top = r.top() + 116.0;
+        if let Some((t, col)) = d.link.as_ref().and_then(|l| crate::dash_kit::link_line(l, &d.ping_host)) {
+            let f = text_font(12.0);
+            p.text(pos2(left, top - 10.0), Align2::LEFT_TOP, fit(&p, &t, &f, r.width() - 36.0), f, col);
+            top += 16.0;
+        }
+        let g = Rect::from_min_max(pos2(left, top), pos2(r.right() - 18.0, r.bottom() - 18.0));
         let mid = g.center().y;
         let down: Vec<f32> = d.net_hist.iter().map(|v| v.0 as f32).collect();
         let up: Vec<f32> = d.net_hist.iter().map(|v| v.1 as f32).collect();

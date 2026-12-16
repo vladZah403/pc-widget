@@ -10,6 +10,7 @@ pub mod gpu_engines;
 pub mod health;
 pub mod history;
 pub mod lag;
+pub mod link;
 pub mod merge;
 pub mod model;
 pub mod nvme;
