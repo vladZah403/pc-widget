@@ -13,6 +13,7 @@ use crate::dash_report::{ReportAction, ReportPage};
 use egui::{Align2, CursorIcon, Painter, Rect, RichText, Sense, Stroke, pos2, vec2};
 use pcm_core::session::{EXTENSION, Session, SessionInfo};
 use pcm_render::theme::Theme;
+use pcm_render::widget::Data;
 
 use pcm_render::format::{tr, trf};
 
@@ -28,6 +29,8 @@ pub struct SessionsTab {
     note: Option<String>,
     /// Each game's icon (None: no file yet, looked for again at a reload).
     icons: std::collections::HashMap<String, Option<egui::TextureHandle>>,
+    /// "Перед игрой"
+    pregame: crate::dash_pregame::Pregame,
 }
 
 /// What the tab asks of the window.
@@ -117,6 +120,7 @@ impl SessionsTab {
         ui: &mut egui::Ui,
         theme: Option<&Theme>,
         game_mode: bool,
+        data: Option<&Data>,
     ) -> Option<SessionsAction> {
         if self.listed.is_none_or(|t| t.elapsed() >= RELOAD) {
             self.reload();
@@ -144,25 +148,31 @@ impl SessionsTab {
             return None;
         }
         if self.list.is_empty() {
-            let on = if game_mode {
-                let text = tr(
-                    "Запусти игру: когда она идёт больше 30 секунд, сессия запишется сама. Потом здесь будет отчёт: FPS, 1% low, нагрузка и температуры.",
-                );
-                empty_state(ui, icon::GAME, &tr("Игр пока нет"), &text, None, "games-empty")
-            } else {
-                let text = tr(
-                    "Включи «Игровой режим», и каждая игра запишется сама: FPS, просадки, нагрузка и температуры по секундам.",
-                );
-                let label = tr("Включить игровой режим");
-                empty_state(ui, icon::GAME, &tr("Запись игр выключена"), &text, Some(&label), "games-off")
-            };
-            return on.then_some(SessionsAction::GameModeOn);
+            let page = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                self.pregame.ui(ui, ui.available_width(), data, &[]);
+                if game_mode {
+                    let text = tr(
+                        "Запусти игру: когда она идёт больше 30 секунд, сессия запишется сама. Потом здесь будет отчёт: FPS, 1% low, нагрузка и температуры.",
+                    );
+                    empty_state(ui, icon::GAME, &tr("Игр пока нет"), &text, None, "games-empty")
+                } else {
+                    let text = tr(
+                        "Включи «Игровой режим», и каждая игра запишется сама: FPS, просадки, нагрузка и температуры по секундам.",
+                    );
+                    let label = tr("Включить игровой режим");
+                    let title = tr("Запись игр выключена");
+                    empty_state(ui, icon::GAME, &title, &text, Some(&label), "games-off")
+                }
+            });
+            return page.inner.then_some(SessionsAction::GameModeOn);
         }
         let mut open: Option<PathBuf> = None;
         let games: Vec<String> = self.list.iter().map(|(_, i)| i.game.clone()).collect();
         let icons: Vec<Option<egui::TextureId>> = games.iter().map(|g| self.icon(ui.ctx(), g)).collect();
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             let w = ui.available_width();
+            self.pregame.ui(ui, w, data, &games);
+            ui.add_space(GAP);
             stat_tiles(ui, w, &summary_tiles(&self.list));
             ui.add_space(GAP);
             // one card, a row per session: a click opens its report

@@ -740,11 +740,11 @@ impl Dashboard {
                 self.history.ui(ui, theme.as_ref());
             }
             TAB_GAMES => {
-                let (theme, game_mode) = {
+                let (theme, game_mode, data) = {
                     let f = self.feed.lock().unwrap_or_else(|e| e.into_inner());
-                    (f.theme.clone(), f.cfg.as_ref().is_none_or(|c| c.fps))
+                    (f.theme.clone(), f.cfg.as_ref().is_none_or(|c| c.fps), f.data.clone())
                 };
-                match self.sessions.ui(ui, theme.as_ref(), game_mode) {
+                match self.sessions.ui(ui, theme.as_ref(), game_mode, data.as_ref()) {
                     Some(crate::dash_sessions::SessionsAction::Home) => self.tab = TAB_HOME,
                     Some(crate::dash_sessions::SessionsAction::GameModeOn) => {
                         self.change_config(|c| c.fps = true)
@@ -932,8 +932,9 @@ impl eframe::App for Dashboard {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
-        // the home page lists the busiest programs too
-        self.procs.visible(self.tab == TAB_PROCS || self.tab == TAB_HOME);
+        // the home page lists the busiest programs too, the games page what to close
+        let before_game = self.tab == TAB_GAMES && !self.sessions.report_open();
+        self.procs.visible(self.tab == TAB_PROCS || self.tab == TAB_HOME || before_game);
         // with Mica the material is the background: the page and its chrome
         // get a light veil of their colours, the cards stay solid
         let (bg, chrome_fill) = if self.mica {

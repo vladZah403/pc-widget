@@ -14,6 +14,7 @@ pub mod link;
 pub mod merge;
 pub mod model;
 pub mod nvme;
+pub mod pregame;
 pub mod processes;
 pub mod rate;
 pub mod sensors;

@@ -758,3 +758,29 @@ Windows спрашивает разрешение администратора�
 Канал	Channel	Канал	Kanal
 Скорость связи с роутером	Link speed to the router	Швидкість зв'язку з роутером	Verbindung zum Router
 Пинг до роутера	Ping to the router	Пінг до роутера	Ping zum Router
+Перед игрой	Before a game	Перед грою	Vor dem Spiel
+Смотрю, что сейчас работает…	Looking at what is running…	Дивлюся, що зараз працює…	Ich schaue, was gerade läuft…
+Закрыто: {names}. Освободилось ≈ {v}	Closed: {names}. Freed ≈ {v}	Закрито: {names}. Звільнилося ≈ {v}	Geschlossen: {names}. Frei geworden ≈ {v}
+Закрой лишнее, и игра пойдёт ровнее	Close what you don't need and the game runs smoother	Закрий зайве, і гра піде рівніше	Schließe Überflüssiges, dann läuft das Spiel ruhiger
+Всё готово: свободно {v}, фон занимает {p}% процессора	All set: {v} free, the background takes {p}% of the processor	Усе готово: вільно {v}, фон займає {p}% процесора	Alles bereit: {v} frei, der Hintergrund braucht {p}% der CPU
+Закрывать нечего, но кое-что стоит проверить	Nothing to close, but something to check	Закривати нічого, але дещо варто перевірити	Nichts zu schließen, aber etwas zu prüfen
+Закрыть все	Close all	Закрити всі	Alle schließen
+Завершить	End it	Завершити	Beenden
+Закрывается…	Closing…	Закривається…	Wird geschlossen…
+Ждёт ответа в своём окне	Waits for an answer in its window	Чекає відповіді у своєму вікні	Wartet auf eine Antwort in seinem Fenster
+Окно закрыто, но работает в фоне: {v}	Window closed, still runs in the background: {v}	Вікно закрито, але працює у фоні: {v}	Fenster zu, läuft im Hintergrund weiter: {v}
+Запущена с правами администратора, закрой её сам	Runs as administrator, close it yourself	Запущена з правами адміністратора, закрий її сам	Läuft als Administrator, bitte selbst schließen
+Закрывается как крестиком: программа спросит про несохранённое	Closes like its own ×: a program asks about unsaved work	Закривається як хрестиком: програма запитає про незбережене	Schließt wie mit dem ×: Das Programm fragt nach Ungespeichertem
+{v} памяти	{v} of memory	{v} пам'яті	{v} RAM
+процессор {v}%	processor {v}%	процесор {v}%	CPU {v}%
+видеокарта {v}%	graphics card {v}%	відеокарта {v}%	Grafikkarte {v}%
+сеть {v}	network {v}	мережа {v}	Netzwerk {v}
+свободно {v}	{v} free	вільно {v}	{v} frei
+фон занимает {v}%	the background takes {v}%	фон займає {v}%	Hintergrund braucht {v}%
+от батареи, подключи зарядку	on battery, plug in the charger	від батареї, підключи зарядку	Akkubetrieb, Netzteil anschließen
+{t}, дай остыть	{t}, let it cool down	{t}, дай охолонути	{t}, erst abkühlen lassen
+уже занята: {v}	already busy: {v}	вже зайнята: {v}	schon belegt: {v}
+пинг {v} мс	ping {v} ms	пінг {v} мс	Ping {v} ms
+ставит обновления, подожди	is installing updates, wait	ставить оновлення, зачекай	installiert Updates, bitte warten
+Защитник проверяет файлы, подожди	Defender is scanning files, wait	Захисник перевіряє файли, зачекай	Defender prüft Dateien, bitte warten
+обновляет поиск по файлам, подожди	is indexing files for search, wait	оновлює пошук по файлах, зачекай	indiziert Dateien für die Suche, bitte warten

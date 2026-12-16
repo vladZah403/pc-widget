@@ -23,6 +23,7 @@ mod dash_health;
 mod dash_history;
 mod dash_home;
 mod dash_kit;
+mod dash_pregame;
 mod dash_procs;
 mod dash_report;
 mod dash_sessions;
