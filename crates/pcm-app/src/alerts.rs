@@ -143,6 +143,20 @@ impl Alerts {
             }
             Alert { title: tr("Память почти закончилась"), body, hot: true }
         }));
+        let leak = d.leak.as_ref();
+        fired.extend(self.rule(now, LEAK, leak.is_some(), leak.is_none(), 0.0, || {
+            let l = leak.cloned().unwrap_or_default();
+            let body = trf(
+                "{name}: было {from}, стало {to} за {t}, и обратно не отдаёт. Перезапусти программу, когда будет удобно.",
+                &[
+                    ("name", l.name),
+                    ("from", fmt_mem(l.from)),
+                    ("to", fmt_mem(l.to)),
+                    ("t", trf("{h} ч", &[("h", (l.minutes / 60).to_string())])),
+                ],
+            );
+            Alert { title: tr("Программа копит память"), body, hot: false }
+        }));
         if let Some((level, plugged)) = d.battery {
             let low = limits.battery;
             let mut body = trf("Осталось {level}%", &[("level", format!("{level:.0}"))]);
@@ -225,6 +239,9 @@ impl Alerts {
     }
 }
 
+/// The rule of a program that leaks memory.
+pub const LEAK: &str = "leak";
+
 /// The rules whose limit the settings change ("Изменить порог").
 pub const WITH_LIMIT: [&str; 5] = ["cpu_temp", "gpu_temp", "ram", "battery", "disk_space"];
 
@@ -236,6 +253,20 @@ mod tests {
 
     fn data(cpu_temp: f32) -> Data {
         Data { temp_cpu: Some(cpu_temp), ram_pct: 50.0, ..Data::default() }
+    }
+
+    #[test]
+    fn a_leak_is_told_once() {
+        let leak = pcm_core::leak::Leak { name: "app".into(), from: 400 << 20, to: 1360 << 20, minutes: 120 };
+        let with = Data { leak: Some(leak), ..data(50.0) };
+        let mut a = Alerts::default();
+        let fired = a.check(0.0, &with, &LIMITS, "C:", false, || None).unwrap();
+        assert!(fired.body.starts_with("app: было 400 МБ, стало 1,3 ГБ за 2 ч, и обратно"), "{}", fired.body);
+        assert_eq!(a.fired_key.as_deref(), Some(LEAK));
+        assert!(a.check(1.0, &with, &LIMITS, "C:", false, || None).is_none());
+        // another one, after a while
+        a.check(300.0, &data(50.0), &LIMITS, "C:", false, || None);
+        assert!(a.check(900.0, &with, &LIMITS, "C:", false, || None).is_some());
     }
 
     #[test]

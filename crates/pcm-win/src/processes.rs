@@ -24,6 +24,22 @@ struct ProcInfo {
     image_name_buffer: *const u16,
     base_priority: i32,
     unique_process_id: usize,
+    inherited_from_unique_process_id: usize,
+    handle_count: u32,
+    session_id: u32,
+    unique_process_key: usize,
+    peak_virtual_size: usize,
+    virtual_size: usize,
+    page_fault_count: u32,
+    peak_working_set_size: usize,
+    working_set_size: usize,
+    quota_peak_paged_pool_usage: usize,
+    quota_paged_pool_usage: usize,
+    quota_peak_non_paged_pool_usage: usize,
+    quota_non_paged_pool_usage: usize,
+    pagefile_usage: usize,
+    peak_pagefile_usage: usize,
+    private_page_count: usize,
 }
 
 pub struct ProcessReader {
@@ -76,6 +92,7 @@ impl ProcessReader {
                 image,
                 cpu_time: (p.user_time.max(0) + p.kernel_time.max(0)) as u64,
                 private_ws: p.working_set_private_size.max(0) as u64,
+                commit: p.private_page_count as u64,
                 created: p.create_time,
             });
             if p.next_entry_offset == 0 {
@@ -310,6 +327,21 @@ pub fn end_program(name: &str, keep: &[u32]) -> usize {
 
 #[cfg(test)]
 mod tests {
+    /// The record's far field is where we think: it counts our own bytes.
+    #[test]
+    fn the_private_bytes() {
+        let mine = || {
+            let list = super::ProcessReader::default().sample();
+            list.iter().find(|s| s.pid == std::process::id()).expect("us").commit
+        };
+        let before = mine();
+        let big = vec![1u8; 200 << 20];
+        let after = mine();
+        assert!(big[big.len() / 2] == 1 && before > 100 << 10);
+        let grew = after.saturating_sub(before) >> 20;
+        assert!((150..260).contains(&grew), "{grew} MB for 200");
+    }
+
     #[test]
     fn this_process_is_listed() {
         let list = super::ProcessReader::default().sample();

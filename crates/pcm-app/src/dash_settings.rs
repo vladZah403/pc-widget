@@ -1082,7 +1082,9 @@ fn alerts(ui: &mut Ui, c: &mut Config) {
         &tr("Предупреждения"),
         &tr("Когда предупредить"),
         |ui| {
-            toggle(ui, &tr("Показывать предупреждения"), "", &mut c.alerts);
+            let what =
+                tr("Перегрев, память, батарея, место на диске, износ SSD и программы, которые копят память");
+            toggle(ui, &tr("Показывать предупреждения"), &what, &mut c.alerts);
             sep(ui);
             toggle(ui, &tr("Во время игры — показать после неё"), "", &mut c.quiet_games);
             sep(ui);

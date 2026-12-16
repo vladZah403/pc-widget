@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use pcm_core::leak::Leaks;
 use pcm_core::link::{Link, Recent};
 use pcm_core::model::{Snapshot, Temp};
 use pcm_core::processes::{KEEP_RUNNING, Tracker};
@@ -155,6 +156,8 @@ fn run(shared: Arc<Shared>) {
     let mut drives = Vec::new();
     let mut battery = None;
     let (mut volumes_t, mut drives_t, mut battery_t) = (None::<Instant>, None::<Instant>, None::<Instant>);
+    let mut leaks = Leaks::default();
+    let (mut leak, mut leak_t) = (None, None::<Instant>);
     let mut gpus = Vec::new();
     let mut gpu_t = None::<Instant>;
     let mut next = Instant::now();
@@ -248,6 +251,13 @@ fn run(shared: Arc<Shared>) {
         let net_dt = (now_s() - net_at).max(0.5);
         net_at = now_s();
         let game_pid = shared.game_pid.load(Ordering::Relaxed);
+        if due(leak_t, pcm_core::leak::EVERY_S) {
+            // not the game: what it loads while it's played is its own business
+            let mut skip = shared.pids.lock().map(|p| p.clone()).unwrap_or_default();
+            skip.push(game_pid);
+            leak = leaks.look(&procs.sample(), &skip);
+            leak_t = Some(now);
+        }
         let mut rival = None;
         let (procs_list, procs_all) = if want_procs || want_all || game_pid != 0 {
             let own = shared.pids.lock().map(|p| p.clone()).unwrap_or_default();
@@ -394,6 +404,7 @@ fn run(shared: Arc<Shared>) {
                 asked,
                 ..l
             }),
+            leak: leak.clone(),
             proc_count,
             fan_names: s.fans.iter().take(3).map(|f| f.name.clone()).collect(),
             windows: windows.clone(),

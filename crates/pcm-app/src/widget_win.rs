@@ -347,6 +347,8 @@ enum ToastLink {
     Page(String),
     /// "Итоги недели": the window's History for the week.
     Week,
+    /// A program that leaks memory: the process list.
+    Procs,
 }
 
 thread_local! {
@@ -920,10 +922,16 @@ impl App {
             if crate::alerts::WITH_LIMIT.contains(&key.as_str()) {
                 buttons.push((tr("Изменить порог"), ToastButton::Limits));
             }
-            if !key.is_empty() {
+            let leak = key == crate::alerts::LEAK;
+            if leak {
+                buttons.push((tr("Процессы"), ToastButton::Open));
+            } else if !key.is_empty() {
                 buttons.push((tr("Не показывать час"), ToastButton::Snooze(key)));
             }
             self.show_toast_with(&alert, buttons);
+            if leak {
+                self.toast_link = Some(ToastLink::Procs);
+            }
         }
     }
 
@@ -1639,6 +1647,7 @@ impl App {
                     d.send(&ToDashboard::HistoryWeek);
                 }
             }
+            Some(ToastLink::Procs) => self.open_dashboard(Some(crate::dashboard::TAB_PROCS)),
             None => {}
         }
     }

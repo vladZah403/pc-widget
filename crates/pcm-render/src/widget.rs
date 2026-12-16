@@ -148,6 +148,9 @@ pub struct Data {
     /// The connection to the router: Wi-Fi's signal, speed, pings.
     #[serde(default)]
     pub link: Option<pcm_core::link::Link>,
+    /// A program that only takes memory for hours, for five minutes after it's found.
+    #[serde(default)]
+    pub leak: Option<pcm_core::leak::Leak>,
     /// Processes running (while the window asks for the process list).
     pub proc_count: Option<u32>,
     /// The fans' names, as `fans`.

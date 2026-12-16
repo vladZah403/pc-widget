@@ -784,3 +784,7 @@ Windows спрашивает разрешение администратора�
 ставит обновления, подожди	is installing updates, wait	ставить оновлення, зачекай	installiert Updates, bitte warten
 Защитник проверяет файлы, подожди	Defender is scanning files, wait	Захисник перевіряє файли, зачекай	Defender prüft Dateien, bitte warten
 обновляет поиск по файлам, подожди	is indexing files for search, wait	оновлює пошук по файлах, зачекай	indiziert Dateien für die Suche, bitte warten
+Программа копит память	A program keeps taking memory	Програма накопичує пам'ять	Ein Programm sammelt Speicher an
+{name}: было {from}, стало {to} за {t}, и обратно не отдаёт. Перезапусти программу, когда будет удобно.	{name}: from {from} to {to} in {t}, and it gives nothing back. Restart the program when it suits you.	{name}: було {from}, стало {to} за {t}, і назад не віддає. Перезапусти програму, коли буде зручно.	{name}: von {from} auf {to} in {t}, und nichts kommt zurück. Starte das Programm neu, wenn es passt.
+Перегрев, память, батарея, место на диске, износ SSD и программы, которые копят память	Heat, memory, battery, disk space, SSD wear and programs that keep taking memory	Перегрів, пам'ять, батарея, місце на диску, знос SSD і програми, які накопичують пам'ять	Hitze, Speicher, Akku, Speicherplatz, SSD-Verschleiß und Programme, die Speicher ansammeln
+{h} ч	{h} h	{h} год	{h} Std.

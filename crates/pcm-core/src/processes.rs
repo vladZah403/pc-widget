@@ -16,6 +16,8 @@ pub struct Sample {
     pub cpu_time: u64,
     /// Private working set, bytes.
     pub private_ws: u64,
+    /// Private bytes, in memory or in the page file.
+    pub commit: u64,
     /// Creation time: tells a reused pid from the old process.
     pub created: i64,
 }
@@ -107,7 +109,7 @@ mod tests {
     use super::*;
 
     fn s(pid: u32, image: &str, cpu_time: u64, mem: u64) -> Sample {
-        Sample { pid, image: image.into(), cpu_time, private_ws: mem, created: 1 }
+        Sample { pid, image: image.into(), cpu_time, private_ws: mem, commit: mem, created: 1 }
     }
 
     #[test]
