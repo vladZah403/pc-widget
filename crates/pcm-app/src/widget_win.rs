@@ -1140,12 +1140,7 @@ impl App {
                 "PC Monitor".into()
             }
         };
-        let hint = if kind == "panel" {
-            tr("Клик — показать или скрыть виджет")
-        } else {
-            tr("Клик — открыть PC Monitor")
-        };
-        (title, rows, hint)
+        (title, rows, tr("Клик — открыть PC Monitor"))
     }
 
     /// Draw the card and put it beside the icon / above the panel, inside
@@ -2539,11 +2534,11 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARA
             });
             0
         }
+        // like a tray icon: the PC Monitor window; the widget has the menu and Ctrl+Alt+W
         WM_LBUTTONUP => {
             with_app(|a| {
                 a.hover_hide();
-                let on = !a.cfg.widget;
-                a.set_widget(on);
+                a.open_dashboard(None);
             });
             0
         }
