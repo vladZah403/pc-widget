@@ -140,14 +140,27 @@ jobs:
           Set-Content "$env:APPDATA\PC-Monitor\config-2.toml" "widget = true"
           $p = Start-Process $exe -ArgumentList "--autostart" -PassThru
           Start-Sleep -Seconds 30  # warming up: the helper starts, the first readings
-          $t0 = (Get-Process -Id $p.Id).TotalProcessorTime
-          Start-Sleep -Seconds 120
+          # exact cycles, not TotalProcessorTime: that one is sampled at the 15.6 ms
+          # tick, so work this short counts by luck (the same build: 0.04% and 1.46%)
+          Add-Type -Namespace Pcm -Name Native -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);'
+          $hz = 1e6 * (Get-ItemProperty "HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0")."~MHz"
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          [uint64]$c0 = 0; [uint64]$c1 = 0; $parts = @()
+          if (-not [Pcm.Native]::QueryProcessCycleTime($p.Handle, [ref]$c0)) { throw "no cycle count" }
+          $first = $c0; $at = 0.0
+          foreach ($i in 1..4) {
+            Start-Sleep -Seconds 30
+            if (-not [Pcm.Native]::QueryProcessCycleTime($p.Handle, [ref]$c1)) { throw "no cycle count" }
+            $now = $clock.Elapsed.TotalSeconds
+            $parts += "{0:N2}" -f (($c1 - $c0) / $hz / ($now - $at) * 100)
+            $c0 = $c1; $at = $now
+          }
+          $cpu = ($c1 - $first) / $hz / $at * 100
           $proc = Get-Process -Id $p.Id
-          $cpu = ($proc.TotalProcessorTime - $t0).TotalSeconds / 120 * 100
           $mem = $proc.PrivateMemorySize64 / 1MB
           $h = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id) and Name='pcm-sensors.exe'"
           $hmem = if ($h) { (Get-Process -Id $h.ProcessId).PrivateMemorySize64 / 1MB } else { 0 }
-          $line = "idle 2 min: CPU {0:N2}% of one core, {1:N1} MB private; sensor helper {2:N1} MB; exe {3:N1} MB" -f $cpu, $mem, $hmem, $mb
+          $line = "idle 2 min: CPU {0:N2}% of one core (by 30 s: {4}), {1:N1} MB private; sensor helper {2:N1} MB; exe {3:N1} MB" -f $cpu, $mem, $hmem, $mb, ($parts -join " / ")
           # an annotation: readable on the run's page and through GitHub's public API
           "::notice title=Targets::$line"
           Stop-Process -Id $p.Id -Force
